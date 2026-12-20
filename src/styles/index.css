@@ -1,0 +1,321 @@
+@import "tailwindcss";
+
+:root {
+  --sanim-accent: #3b82f6;
+  --sanim-accent-shade: rgb(37, 99, 235);
+  --sanim-accent-fg: #ffffff;
+  --sanim-accent-soft: rgba(59, 130, 246, 0.16);
+  --sanim-panel-bg: rgba(20, 23, 32, 0.96);
+  --sanim-panel-solid-bg: rgb(20, 23, 32);
+  --sanim-panel-fg: #f8fafc;
+  --sanim-panel-muted: rgba(248, 250, 252, 0.70);
+  --sanim-panel-subtle: rgba(248, 250, 252, 0.48);
+  --sanim-panel-border: rgba(255, 255, 255, 0.10);
+  --sanim-surface: rgba(255, 255, 255, 0.065);
+  --sanim-surface-hover: rgba(255, 255, 255, 0.11);
+  --sanim-dock-bg: rgba(0, 0, 0, 0.20);
+  --sanim-bubble-size: 52px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent !important;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family:
+    "Inter",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+textarea,
+input {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Deterministic 5-State Mascot Bubble Button (GPU-composited transform & opacity ONLY) */
+.sanim-bubble-button {
+  width: var(--sanim-bubble-size);
+  height: var(--sanim-bubble-size);
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+  transition-property: transform, opacity;
+  transition-duration: 220ms, 420ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1), ease-out;
+}
+
+.sanim-bubble-button.mascot-idle.is-auto-dimmed {
+  opacity: 0.65;
+}
+
+.sanim-bubble-button.mascot-hover {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1.08);
+  transition-duration: 180ms, 160ms;
+}
+
+.sanim-bubble-button.mascot-open {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition-duration: 180ms, 160ms;
+}
+
+.sanim-bubble-button.mascot-open.is-pointer-over {
+  transform: translate3d(0, 0, 0) scale(1.05);
+}
+
+.sanim-bubble-button.mascot-success {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1.06);
+  transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1), ease-out;
+  transition-duration: 240ms, 140ms;
+}
+
+.sanim-bubble-button.mascot-drag,
+.sanim-bubble-button.mascot-drag * {
+  transition: none !important;
+}
+
+.sanim-bubble-button.mascot-drag {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(0.95);
+}
+
+.sanim-bubble-drag-shadow {
+  will-change: opacity;
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+
+.sanim-bubble-button.mascot-drag .sanim-bubble-drag-shadow {
+  opacity: 1;
+}
+
+/* Mascot SVG Eye & Icon GPU Transitions */
+.sanim-mascot-eye-track {
+  will-change: transform;
+  transition: transform 90ms ease-out;
+}
+
+.sanim-mascot-eyes-morph {
+  will-change: transform, opacity;
+  transform-origin: 28px 27px;
+  transition:
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sanim-mascot-close-morph {
+  will-change: transform, opacity;
+  transform-origin: 28px 28px;
+  transition:
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sanim-mascot-check-pop {
+  will-change: transform, opacity;
+  transform-origin: 28px 28px;
+  transition:
+    opacity 140ms ease-out,
+    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Micro-press feedback (scale(0.98)) */
+.sanim-pressable {
+  will-change: transform, opacity;
+  transition:
+    transform 100ms ease-out,
+    opacity 120ms ease-out;
+}
+
+.sanim-pressable:active {
+  transform: scale(0.98);
+}
+
+/* 200ms Left-to-Right Strikethrough Sweep on To-Do Check (GPU transform scaleX ONLY) */
+.sanim-todo-text {
+  will-change: opacity;
+  transition: opacity 200ms ease-out;
+}
+
+.sanim-todo-strike {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 52%;
+  height: 1.5px;
+  background-color: var(--sanim-panel-muted);
+  transform-origin: left center;
+  will-change: transform, opacity;
+  transform: scaleX(0);
+  opacity: 0;
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease-out;
+  pointer-events: none;
+}
+
+.sanim-todo-strike.is-checked {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+/* Snippet Card Copy Accent Flash (GPU opacity ONLY) */
+.sanim-snippet-flash {
+  will-change: opacity;
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+  pointer-events: none;
+}
+
+.sanim-snippet-flash.is-active {
+  opacity: 1;
+  transition: opacity 60ms ease-out;
+}
+
+/* 1.5s Floating Toast Pill (GPU transform & opacity ONLY) */
+.sanim-toast-pill {
+  will-change: transform, opacity;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease-out;
+}
+
+.sanim-toast-pill.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.sanim-toast-pill.is-hidden {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0) scale(0.95);
+  pointer-events: none;
+}
+
+/* 120ms Subtle White Flash (opacity: 0.25) on Region Snip Release */
+.sanim-snip-flash {
+  will-change: opacity;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+  pointer-events: none;
+}
+
+.sanim-snip-flash.is-flashing {
+  opacity: 0.25;
+}
+
+/* Directional panel pop-up & close transitions (transform & opacity ONLY) */
+.sanim-panel-surface {
+  background: var(--sanim-panel-bg);
+  color: var(--sanim-panel-fg);
+  border: 1px solid var(--sanim-panel-border);
+  will-change: transform, opacity;
+}
+
+.sanim-panel-surface.state-entering,
+.sanim-panel-surface.state-closed {
+  opacity: 0;
+  transform: scale(0.92) translateY(6px);
+}
+
+.sanim-panel-surface.state-open {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  transition-property: transform, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sanim-panel-surface.state-closing {
+  opacity: 0;
+  transform: scale(0.92) translateY(6px);
+  transition-property: transform, opacity;
+  transition-duration: 120ms;
+  transition-timing-function: ease-in;
+}
+
+/* Sliding tab indicator & content crossfade (GPU-only) */
+.sanim-tab-pill {
+  will-change: transform;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sanim-tab-fade {
+  will-change: opacity, transform;
+  animation: sanimTabFadeIn 120ms ease-out both;
+}
+
+@keyframes sanimTabFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Strict reduced-motion accessibility compliance */
+@media (prefers-reduced-motion: reduce) {
+  /* Catch-all so Tailwind `transition-*` utilities and inline-style transitions are covered too */
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .sanim-bubble-button,
+  .sanim-bubble-drag-shadow,
+  .sanim-mascot-eye-track,
+  .sanim-mascot-eyes-morph,
+  .sanim-mascot-close-morph,
+  .sanim-mascot-check-pop,
+  .sanim-pressable,
+  .sanim-todo-text,
+  .sanim-todo-strike,
+  .sanim-snippet-flash,
+  .sanim-toast-pill,
+  .sanim-snip-flash,
+  .sanim-panel-surface.state-open,
+  .sanim-panel-surface.state-closing,
+  .sanim-tab-pill,
+  .sanim-tab-fade {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+
+  .sanim-bubble-button.mascot-hover,
+  .sanim-bubble-button.mascot-drag,
+  .sanim-bubble-button.mascot-success,
+  .sanim-bubble-button.mascot-open.is-pointer-over {
+    transform: scale(1) !important;
+  }
+
+  .sanim-panel-surface.state-entering,
+  .sanim-panel-surface.state-closed,
+  .sanim-panel-surface.state-closing {
+    transform: none !important;
+  }
+}
