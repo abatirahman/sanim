@@ -1,7 +1,7 @@
 name: Release
 
 # Builds Sanim installers for Windows (.exe NSIS setup + .msi) and Linux (.deb, .rpm, .AppImage)
-# and attaches them to a *draft* GitHub Release.
+# and attaches them to a draft GitHub Release.
 #
 # Trigger by pushing a version tag:   git tag v0.1.0 && git push origin v0.1.0
 # or run manually from the Actions tab (workflow_dispatch).
@@ -43,6 +43,7 @@ jobs:
             libayatana-appindicator3-dev librsvg2-dev libxdo-dev \
             clang libclang-dev libpipewire-0.3-dev libgbm-dev libdrm-dev \
             libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev \
+            libxcb-xfixes0-dev libxcb-shape0-dev \
             libdbus-1-dev libwayland-dev libegl1-mesa-dev
 
       - name: Setup Node.js
@@ -70,10 +71,11 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPIMAGE_EXTRACT_AND_RUN: "1"
         with:
           # __VERSION__ is replaced by tauri-action with the version from tauri.conf.json.
           tagName: v__VERSION__
           releaseName: "Sanim v__VERSION__"
-          releaseBody: "Download the installer for your system below. See the README for first-run notes."
+          releaseBody: "Download the installer for Windows (.exe / .msi) or Linux (.deb / .rpm / .AppImage) below."
           releaseDraft: true
           prerelease: false

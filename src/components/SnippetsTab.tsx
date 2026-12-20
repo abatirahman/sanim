@@ -72,7 +72,7 @@ export const SnippetsTab: React.FC<SnippetsTabProps> = ({
     setFlashingId(item.id);
     window.setTimeout(() => {
       setFlashingId((cur) => (cur === item.id ? null : cur));
-    }, 240);
+    }, 220);
 
     try {
       await copySnippetToClipboard(item.content);
@@ -82,25 +82,29 @@ export const SnippetsTab: React.FC<SnippetsTabProps> = ({
   };
 
   return (
-    <div className="sanim-tab-fade h-full flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2 shrink-0">
-        <span
-          className="text-[14px]"
-          style={{ color: "var(--sanim-panel-muted)" }}
-        >
-          {copy.quickTextHint}
-        </span>
+    <div
+      className="sanim-tab-fade"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--space-3)",
+      }}
+    >
+      <div className="sanim-header-row">
+        <span className="sanim-label">{copy.quickTextHint}</span>
         {!isAdding && !editingId && (
           <button
             type="button"
             onClick={openNewEditor}
-            className="sanim-pressable inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl text-[14px] font-semibold cursor-pointer shrink-0"
+            className="sanim-pressable sanim-control-btn-sm"
             style={{
               backgroundColor: "var(--sanim-accent)",
               color: "var(--sanim-accent-fg)",
+              fontWeight: 600,
+              flexShrink: 0,
             }}
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>{copy.quickTextNewBtn}</span>
           </button>
         )}
@@ -109,22 +113,29 @@ export const SnippetsTab: React.FC<SnippetsTabProps> = ({
       {(isAdding || editingId) && (
         <form
           onSubmit={(e) => void handleSave(e)}
-          className="rounded-2xl p-3.5 flex flex-col gap-2.5 shrink-0"
+          className="sanim-card"
           style={{
-            backgroundColor: "var(--sanim-surface)",
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-3)",
             boxShadow: "inset 0 0 0 1.5px var(--sanim-accent)",
           }}
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[15px] font-semibold">
+          <div className="sanim-header-row">
+            <span style={{ fontWeight: 600 }}>
               {editingId ? copy.quickTextEditHeading : copy.quickTextAddHeading}
             </span>
             <button
               type="button"
               onClick={closeEditor}
               aria-label={copy.cancelBtn}
-              className="w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer"
-              style={{ color: "var(--sanim-panel-muted)" }}
+              className="sanim-icon-btn"
+              style={{
+                width: "32px",
+                height: "32px",
+                background: "transparent",
+                color: "var(--sanim-panel-muted)",
+              }}
             >
               <X className="w-4 h-4" />
             </button>
@@ -134,8 +145,12 @@ export const SnippetsTab: React.FC<SnippetsTabProps> = ({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={copy.quickTextTitlePlaceholder}
-            className="h-10 px-3 rounded-xl text-[14px] outline-none"
             style={{
+              minHeight: "var(--control-sm)",
+              padding: "0 var(--space-3)",
+              borderRadius: "var(--radius-control)",
+              border: 0,
+              outline: "none",
               backgroundColor: "var(--sanim-surface-hover)",
               color: "var(--sanim-panel-fg)",
             }}
@@ -146,18 +161,28 @@ export const SnippetsTab: React.FC<SnippetsTabProps> = ({
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder={copy.quickTextBodyPlaceholder}
-            className="p-3 rounded-xl text-[14px] leading-relaxed resize-none outline-none"
             style={{
+              padding: "var(--space-3)",
+              borderRadius: "var(--radius-control)",
+              border: 0,
+              outline: "none",
+              resize: "none",
               backgroundColor: "var(--sanim-surface-hover)",
               color: "var(--sanim-panel-fg)",
             }}
             required
           />
-          <div className="flex justify-end gap-2">
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              gap: "var(--space-2)",
+            }}
+          >
             <button
               type="button"
               onClick={closeEditor}
-              className="h-10 px-3.5 rounded-xl text-[14px] font-medium cursor-pointer"
+              className="sanim-control-btn-sm"
               style={{
                 backgroundColor: "var(--sanim-surface-hover)",
                 color: "var(--sanim-panel-muted)",
@@ -167,38 +192,46 @@ export const SnippetsTab: React.FC<SnippetsTabProps> = ({
             </button>
             <button
               type="submit"
-              className="sanim-pressable inline-flex items-center gap-1.5 h-10 px-4 rounded-xl text-[14px] font-semibold cursor-pointer"
+              className="sanim-pressable sanim-control-btn-sm"
               style={{
                 backgroundColor: "var(--sanim-accent)",
                 color: "var(--sanim-accent-fg)",
+                fontWeight: 600,
               }}
             >
-              <Check className="w-4 h-4" />
+              <Check className="w-4 h-4 shrink-0" />
               <span>{copy.saveBtn}</span>
             </button>
           </div>
         </form>
       )}
 
-      <div className="flex-1 overflow-y-auto space-y-2 pr-0.5">
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--space-2)",
+        }}
+      >
         {snippets.length === 0 && !isAdding ? (
           <div
-            className="h-full rounded-2xl p-6 flex flex-col items-center justify-center text-center"
-            style={{ backgroundColor: "var(--sanim-surface)" }}
+            className="sanim-card"
+            style={{
+              padding: "var(--space-6) var(--space-4)",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "var(--space-2)",
+              textAlign: "center",
+            }}
           >
             <Copy
-              className="w-7 h-7 mb-2"
+              className="w-6 h-6"
               style={{ color: "var(--sanim-panel-subtle)" }}
             />
-            <p className="text-[15px] font-semibold">
-              {copy.quickTextEmptyTitle}
-            </p>
-            <p
-              className="text-[14px] mt-1 leading-relaxed max-w-[260px]"
-              style={{ color: "var(--sanim-panel-muted)" }}
-            >
-              {copy.quickTextEmptySubtitle}
-            </p>
+            <div style={{ fontWeight: 600 }}>{copy.quickTextEmptyTitle}</div>
+            <div className="sanim-label">{copy.quickTextEmptySubtitle}</div>
           </div>
         ) : (
           snippets.map((item) => {
@@ -215,53 +248,75 @@ export const SnippetsTab: React.FC<SnippetsTabProps> = ({
                     void handleCopyCard(item);
                   }
                 }}
-                className="sanim-pressable relative rounded-2xl px-3.5 py-3 cursor-pointer overflow-hidden outline-none"
-                style={{ backgroundColor: "var(--sanim-surface)" }}
+                className="sanim-pressable sanim-card"
+                style={{
+                  padding: "var(--space-3)",
+                  display: "flex",
+                  alignItems: "flex-start",
+                  justifyContent: "space-between",
+                  gap: "var(--space-2)",
+                  cursor: "pointer",
+                  outline: "none",
+                  backgroundColor: isFlashing
+                    ? "var(--sanim-accent-soft)"
+                    : "var(--sanim-surface)",
+                }}
               >
-                {/* GPU opacity-only subtle accent flash overlay */}
-                <span
-                  aria-hidden="true"
-                  className={`sanim-snippet-flash ${
-                    isFlashing ? "is-active" : ""
-                  } absolute inset-0 rounded-2xl`}
-                  style={{ backgroundColor: "var(--sanim-accent-soft)" }}
-                />
-
-                <div className="relative flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[15px] font-semibold truncate">
-                      {item.title}
-                    </div>
-                    <div
-                      className="text-[14px] mt-0.5 line-clamp-2 break-words leading-snug"
-                      style={{ color: "var(--sanim-panel-muted)" }}
-                    >
-                      {item.content}
-                    </div>
+                <div style={{ flex: "1 1 auto" }}>
+                  <div style={{ fontWeight: 600 }}>{item.title}</div>
+                  <div
+                    className="sanim-label"
+                    style={{
+                      marginTop: "var(--space-1)",
+                      display: "-webkit-box",
+                      WebkitBoxOrient: "vertical",
+                      WebkitLineClamp: 2,
+                      overflow: "hidden",
+                      wordBreak: "break-word",
+                    }}
+                  >
+                    {item.content}
                   </div>
+                </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      title={copy.editTooltip}
-                      aria-label={copy.editTooltip}
-                      onClick={(e) => openEditEditor(item, e)}
-                      className="w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer opacity-75 hover:opacity-100 transition-opacity"
-                      style={{ color: "var(--sanim-panel-muted)" }}
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      title={copy.deleteTooltip}
-                      aria-label={copy.deleteTooltip}
-                      onClick={(e) => void handleDelete(item.id, e)}
-                      className="w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer opacity-75 hover:opacity-100 transition-opacity"
-                      style={{ color: "var(--sanim-panel-muted)" }}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "var(--space-1)",
+                    flexShrink: 0,
+                  }}
+                >
+                  <button
+                    type="button"
+                    title={copy.editTooltip}
+                    aria-label={copy.editTooltip}
+                    onClick={(e) => openEditEditor(item, e)}
+                    className="sanim-icon-btn"
+                    style={{
+                      width: "32px",
+                      height: "32px",
+                      background: "transparent",
+                      color: "var(--sanim-panel-muted)",
+                    }}
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    title={copy.deleteTooltip}
+                    aria-label={copy.deleteTooltip}
+                    onClick={(e) => void handleDelete(item.id, e)}
+                    className="sanim-icon-btn"
+                    style={{
+                      width: "32px",
+                      height: "32px",
+                      background: "transparent",
+                      color: "var(--sanim-panel-muted)",
+                    }}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
             );

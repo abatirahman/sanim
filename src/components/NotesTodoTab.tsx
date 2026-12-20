@@ -95,19 +95,29 @@ export const NotesTodoTab: React.FC<NotesTodoTabProps> = ({
   };
 
   return (
-    <div className="sanim-tab-fade h-full flex flex-col gap-3">
-      {/* Notes Surface (calm tonal contrast, zero nested borders) */}
+    <div
+      className="sanim-tab-fade"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--section-gap)",
+      }}
+    >
+      {/* Quick Notes Card */}
       <section
-        className="rounded-2xl px-3.5 py-3 flex flex-col shrink-0"
-        style={{ backgroundColor: "var(--sanim-surface)" }}
+        className="sanim-card"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--space-2)",
+        }}
       >
-        <div className="flex items-center justify-between mb-1.5">
-          <h2 className="text-[15px] font-semibold">{copy.notesHeading}</h2>
+        <div className="sanim-header-row">
+          <span className="sanim-label" style={{ fontWeight: 600 }}>
+            {copy.notesHeading}
+          </span>
           {saveStatus !== "idle" && (
-            <span
-              className="text-[13px]"
-              style={{ color: "var(--sanim-panel-muted)" }}
-            >
+            <span className="sanim-label">
               {saveStatus === "saving" ? copy.notesSaving : copy.notesSaved}
             </span>
           )}
@@ -117,22 +127,37 @@ export const NotesTodoTab: React.FC<NotesTodoTabProps> = ({
           value={draftNotes}
           onChange={handleNotesChange}
           placeholder={copy.notesPlaceholder}
-          className="w-full resize-none bg-transparent text-[15px] leading-relaxed outline-none"
-          style={{ color: "var(--sanim-panel-fg)" }}
+          style={{
+            width: "100%",
+            resize: "none",
+            border: 0,
+            padding: 0,
+            background: "transparent",
+            color: "var(--sanim-panel-fg)",
+            fontSize: "var(--font-body-size)",
+            lineHeight: "var(--font-body-line)",
+            outline: "none",
+          }}
         />
       </section>
 
-      {/* To-Do Checklist Surface */}
+      {/* To-Do Checklist Card */}
       <section
-        className="flex-1 min-h-0 rounded-2xl px-3.5 py-3 flex flex-col"
-        style={{ backgroundColor: "var(--sanim-surface)" }}
+        className="sanim-card"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--space-3)",
+        }}
       >
-        <div className="flex items-center justify-between mb-2 shrink-0">
-          <h2 className="text-[15px] font-semibold">{copy.todoHeading}</h2>
+        <div className="sanim-header-row">
+          <span className="sanim-label" style={{ fontWeight: 600 }}>
+            {copy.todoHeading}
+          </span>
           {todos.length > 0 && (
             <span
-              className="text-[13px] font-medium"
-              style={{ color: "var(--sanim-panel-muted)" }}
+              className="sanim-label"
+              style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {todos.filter((t) => t.completed).length} / {todos.length}
             </span>
@@ -141,37 +166,60 @@ export const NotesTodoTab: React.FC<NotesTodoTabProps> = ({
 
         <form
           onSubmit={(e) => void handleAddTodo(e)}
-          className="flex items-center gap-2 mb-2.5 shrink-0"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--space-2)",
+          }}
         >
           <input
             type="text"
             value={newTodoText}
             onChange={(e) => setNewTodoText(e.target.value)}
             placeholder={copy.todoPlaceholder}
-            className="flex-1 min-w-0 h-10 px-3 rounded-xl text-[14px] outline-none"
             style={{
+              flex: "1 1 auto",
+              minHeight: "var(--control-sm)",
+              padding: "0 var(--space-3)",
+              borderRadius: "var(--radius-control)",
+              border: 0,
+              outline: "none",
               backgroundColor: "var(--sanim-surface-hover)",
               color: "var(--sanim-panel-fg)",
+              fontSize: "var(--font-body-size)",
+              lineHeight: "var(--font-body-line)",
             }}
           />
           <button
             type="submit"
-            className="sanim-pressable h-10 px-3.5 rounded-xl text-[14px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            className="sanim-pressable sanim-control-btn-sm"
             style={{
               backgroundColor: "var(--sanim-accent)",
               color: "var(--sanim-accent-fg)",
+              fontWeight: 600,
+              flexShrink: 0,
             }}
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>{copy.todoAddBtn}</span>
           </button>
         </form>
 
-        <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5">
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-2)",
+          }}
+        >
           {todos.length === 0 ? (
             <p
-              className="text-[14px] text-center py-5"
-              style={{ color: "var(--sanim-panel-muted)" }}
+              className="sanim-label"
+              style={{
+                margin: 0,
+                padding: "var(--space-3) 0",
+                textAlign: "center",
+              }}
             >
               {copy.todoEmpty}
             </p>
@@ -179,17 +227,42 @@ export const NotesTodoTab: React.FC<NotesTodoTabProps> = ({
             todos.map((todo) => (
               <div
                 key={todo.id}
-                className="flex items-center justify-between gap-2 px-2.5 min-h-[42px] rounded-xl"
-                style={{ backgroundColor: "var(--sanim-surface-hover)" }}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "var(--space-2)",
+                  minHeight: "var(--control-sm)",
+                  padding: "var(--space-1) var(--space-2) var(--space-1) var(--space-3)",
+                  borderRadius: "var(--radius-control)",
+                  backgroundColor: "var(--sanim-surface-hover)",
+                }}
               >
                 <button
                   type="button"
                   onClick={() => void handleToggleTodo(todo.id)}
-                  className="flex items-center gap-3 min-w-0 flex-1 py-1.5 text-left cursor-pointer"
+                  style={{
+                    flex: "1 1 auto",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "var(--space-3)",
+                    padding: "var(--space-1) 0",
+                    border: 0,
+                    background: "transparent",
+                    color: "var(--sanim-panel-fg)",
+                    textAlign: "left",
+                    cursor: "pointer",
+                  }}
                 >
                   <span
-                    className="w-5 h-5 rounded-md flex items-center justify-center shrink-0"
                     style={{
+                      width: "20px",
+                      height: "20px",
+                      borderRadius: "6px",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
                       backgroundColor: todo.completed
                         ? "var(--sanim-accent)"
                         : "transparent",
@@ -202,20 +275,15 @@ export const NotesTodoTab: React.FC<NotesTodoTabProps> = ({
                     {todo.completed && <Check className="w-3.5 h-3.5" />}
                   </span>
 
-                  {/* Text wrapper with GPU 200ms left-to-right strikethrough sweep */}
                   <span
-                    className="sanim-todo-text relative text-[14.5px] truncate"
+                    className="sanim-todo-text"
                     style={{
-                      opacity: todo.completed ? 0.58 : 1,
+                      opacity: todo.completed ? 0.55 : 1,
+                      textDecoration: todo.completed ? "line-through" : "none",
+                      wordBreak: "break-word",
                     }}
                   >
                     {todo.text}
-                    <span
-                      aria-hidden="true"
-                      className={`sanim-todo-strike ${
-                        todo.completed ? "is-checked" : ""
-                      }`}
-                    />
                   </span>
                 </button>
 
@@ -224,8 +292,13 @@ export const NotesTodoTab: React.FC<NotesTodoTabProps> = ({
                   title={copy.todoDeleteTooltip}
                   aria-label={copy.todoDeleteTooltip}
                   onClick={() => void handleDeleteTodo(todo.id)}
-                  className="w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer opacity-70 hover:opacity-100 transition-opacity shrink-0"
-                  style={{ color: "var(--sanim-panel-muted)" }}
+                  className="sanim-icon-btn"
+                  style={{
+                    width: "32px",
+                    height: "32px",
+                    background: "transparent",
+                    color: "var(--sanim-panel-muted)",
+                  }}
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

@@ -1,8 +1,9 @@
 use crate::clipboard::ClipboardManager;
 use crate::storage::emit_toast;
 use crate::windows::{
-    emit_mascot_success, open_panel, BubbleStatePayload, VisibilityPayload, WindowRuntimeState,
-    BUBBLE_WINDOW_LABEL, PANEL_WINDOW_LABEL, SNIP_OVERLAY_WINDOW_LABEL,
+    emit_mascot_success, enforce_bubble_always_on_top, open_panel, BubbleStatePayload,
+    VisibilityPayload, WindowRuntimeState, BUBBLE_WINDOW_LABEL, PANEL_WINDOW_LABEL,
+    SNIP_OVERLAY_WINDOW_LABEL,
 };
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 use serde::{Deserialize, Serialize};
@@ -269,6 +270,7 @@ pub fn restore_windows_after_capture(app: &AppHandle, restore_pinned_panel: bool
     if let Some(bubble) = app.get_webview_window(BUBBLE_WINDOW_LABEL) {
         let _ = bubble.show();
     }
+    enforce_bubble_always_on_top(app);
     let _ = app.emit("sanim://visibility-changed", VisibilityPayload { visible: true });
 
     if restore_pinned_panel {

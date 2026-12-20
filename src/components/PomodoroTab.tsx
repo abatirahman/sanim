@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { Bell, BellOff, Minus, Pause, Play, Plus, RotateCcw } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
 import type { SanimCopy } from "../lib/i18n";
 import {
   getPomodoroState,
@@ -15,8 +23,8 @@ interface PomodoroTabProps {
   copy: SanimCopy;
 }
 
-const FOCUS_PRESETS = [15, 25, 45] as const;
-const BREAK_PRESETS = [5, 10] as const;
+const FOCUS_CHIPS = [15, 25, 45] as const;
+const BREAK_CHIPS = [5, 10, 15] as const;
 
 function formatClock(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
@@ -85,19 +93,18 @@ export const PomodoroTab: React.FC<PomodoroTabProps> = ({ copy }) => {
     setSnap(next);
   };
 
-  const progressRatio =
-    snap.totalSeconds > 0
-      ? Math.max(0, Math.min(1, 1 - snap.remainingSeconds / snap.totalSeconds))
-      : 0;
-
   return (
-    <div className="sanim-tab-fade h-full flex flex-col justify-between gap-2.5">
-      {/* Phase Switcher + Sound Toggle */}
-      <div className="flex items-center justify-between gap-2 shrink-0">
-        <div
-          className="inline-flex p-1 rounded-xl"
-          style={{ backgroundColor: "var(--sanim-surface)" }}
-        >
+    <div
+      className="sanim-tab-fade"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--section-gap)",
+      }}
+    >
+      {/* Mode Row: Focus/Break segmented control on left, Sound toggle on right (both 36px high) */}
+      <div className="sanim-mode-row">
+        <div className="sanim-mode-segmented" role="group">
           {(
             [
               { id: "focus", label: copy.phaseFocus },
@@ -109,8 +116,9 @@ export const PomodoroTab: React.FC<PomodoroTabProps> = ({ copy }) => {
               <button
                 key={ph.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => void handleReset(ph.id)}
-                className="min-h-[38px] px-3.5 rounded-lg text-[14px] font-semibold cursor-pointer"
+                className="sanim-pressable sanim-mode-btn"
                 style={{
                   backgroundColor: active
                     ? "var(--sanim-accent)"
@@ -128,6 +136,7 @@ export const PomodoroTab: React.FC<PomodoroTabProps> = ({ copy }) => {
 
         <button
           type="button"
+          aria-pressed={snap.chimeEnabled}
           onClick={() =>
             void handleConfigUpdate(
               snap.focusMinutes,
@@ -135,7 +144,7 @@ export const PomodoroTab: React.FC<PomodoroTabProps> = ({ copy }) => {
               !snap.chimeEnabled
             )
           }
-          className="sanim-pressable inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-xl text-[14px] font-medium cursor-pointer"
+          className="sanim-pressable sanim-control-btn-sm"
           style={{
             backgroundColor: "var(--sanim-surface)",
             color: snap.chimeEnabled
@@ -144,43 +153,25 @@ export const PomodoroTab: React.FC<PomodoroTabProps> = ({ copy }) => {
           }}
         >
           {snap.chimeEnabled ? (
-            <Bell className="w-4 h-4" />
+            <Bell className="w-4 h-4 shrink-0" />
           ) : (
-            <BellOff className="w-4 h-4" />
+            <BellOff className="w-4 h-4 shrink-0" />
           )}
           <span>{snap.chimeEnabled ? copy.soundOn : copy.soundMuted}</span>
         </button>
       </div>
 
-      {/* Main Countdown Card */}
-      <div
-        className="flex-1 min-h-0 rounded-2xl px-4 py-3 flex flex-col items-center justify-center text-center"
-        style={{ backgroundColor: "var(--sanim-surface)" }}
-      >
-        <div className="text-[44px] leading-none font-bold tabular-nums tracking-tight mb-2.5">
+      {/* Timer Card: 24px vertical padding, centered 56px digits -> 16px gap -> centered Start + 44x44 Reset */}
+      <section className="sanim-timer-card">
+        <div className="sanim-timer-digits">
           {formatClock(snap.remainingSeconds)}
         </div>
 
-        {/* GPU scaleX progress bar */}
-        <div
-          className="w-48 h-1.5 rounded-full overflow-hidden mb-3.5"
-          style={{ backgroundColor: "var(--sanim-surface-hover)" }}
-        >
-          <div
-            className="h-full w-full origin-left"
-            style={{
-              backgroundColor: "var(--sanim-accent)",
-              transform: `scaleX(${progressRatio.toFixed(4)})`,
-              transition: "transform 250ms linear",
-            }}
-          />
-        </div>
-
-        <div className="flex items-center gap-2.5">
+        <div className="sanim-timer-actions">
           <button
             type="button"
             onClick={() => void handleToggleRun()}
-            className="sanim-pressable inline-flex items-center justify-center gap-2 min-h-[42px] min-w-[124px] px-5 rounded-xl text-[15px] font-semibold shadow-sm cursor-pointer"
+            className="sanim-pressable sanim-timer-start"
             style={{
               backgroundColor: "var(--sanim-accent)",
               color: "var(--sanim-accent-fg)",
@@ -188,12 +179,12 @@ export const PomodoroTab: React.FC<PomodoroTabProps> = ({ copy }) => {
           >
             {snap.status === "running" ? (
               <>
-                <Pause className="w-4 h-4" />
+                <Pause className="w-4 h-4 shrink-0" />
                 <span>{copy.timerPause}</span>
               </>
             ) : (
               <>
-                <Play className="w-4 h-4" />
+                <Play className="w-4 h-4 shrink-0" />
                 <span>
                   {snap.status === "paused"
                     ? copy.timerResume
@@ -208,7 +199,7 @@ export const PomodoroTab: React.FC<PomodoroTabProps> = ({ copy }) => {
             title={copy.timerResetTooltip}
             aria-label={copy.timerResetTooltip}
             onClick={() => void handleReset()}
-            className="sanim-pressable w-[42px] h-[42px] rounded-xl flex items-center justify-center cursor-pointer"
+            className="sanim-pressable sanim-timer-reset"
             style={{
               backgroundColor: "var(--sanim-surface-hover)",
               color: "var(--sanim-panel-muted)",
@@ -217,181 +208,156 @@ export const PomodoroTab: React.FC<PomodoroTabProps> = ({ copy }) => {
             <RotateCcw className="w-4 h-4" />
           </button>
         </div>
-      </div>
+      </section>
 
-      {/* Clean Stepper + Quick Preset Pills (NO native browser number inputs) */}
-      <div
-        className="rounded-2xl px-3.5 py-2.5 flex flex-col gap-2 shrink-0"
-        style={{ backgroundColor: "var(--sanim-surface)" }}
-      >
-        {/* Focus Length Row */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="text-[14px] font-medium truncate">
-              {copy.focusDurationLabel}
-            </span>
-            <div className="flex items-center gap-1">
-              {FOCUS_PRESETS.map((mins) => {
-                const selected = snap.focusMinutes === mins;
-                return (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() =>
-                      void handleConfigUpdate(
-                        mins,
-                        snap.breakMinutes,
-                        snap.chimeEnabled
-                      )
-                    }
-                    className="sanim-pressable h-8 px-2 rounded-lg text-[13px] font-semibold cursor-pointer"
-                    style={{
-                      backgroundColor: selected
-                        ? "var(--sanim-accent)"
-                        : "var(--sanim-surface-hover)",
-                      color: selected
-                        ? "var(--sanim-accent-fg)"
-                        : "var(--sanim-panel-muted)",
-                    }}
-                  >
-                    {mins}
-                    {copy.minutesShort}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+      {/* Duration Settings: 2-row Grid with shared columns [label 96px] [chips 1fr] [stepper auto] */}
+      <section className="sanim-duration-grid">
+        {/* Row 1: Focus length | 15 / 25 / 45 | [-] value [+] */}
+        <span className="sanim-duration-label">{copy.focusDurationLabel}</span>
 
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              aria-label={copy.decreaseMinutesAria}
-              disabled={snap.focusMinutes <= 1}
-              onClick={() =>
-                void handleConfigUpdate(
-                  Math.max(1, snap.focusMinutes - 1),
-                  snap.breakMinutes,
-                  snap.chimeEnabled
-                )
-              }
-              className="sanim-pressable w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer disabled:opacity-40"
-              style={{
-                backgroundColor: "var(--sanim-surface-hover)",
-                color: "var(--sanim-panel-fg)",
-              }}
-            >
-              <Minus className="w-4 h-4" />
-            </button>
-            <span className="min-w-[44px] text-center text-[14px] font-semibold tabular-nums">
-              {snap.focusMinutes}
-              {copy.minutesShort}
-            </span>
-            <button
-              type="button"
-              aria-label={copy.increaseMinutesAria}
-              disabled={snap.focusMinutes >= 180}
-              onClick={() =>
-                void handleConfigUpdate(
-                  snap.focusMinutes + 1,
-                  snap.breakMinutes,
-                  snap.chimeEnabled
-                )
-              }
-              className="sanim-pressable w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer disabled:opacity-40"
-              style={{
-                backgroundColor: "var(--sanim-surface-hover)",
-                color: "var(--sanim-panel-fg)",
-              }}
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          </div>
+        <div className="sanim-chip-group">
+          {FOCUS_CHIPS.map((mins) => {
+            const selected = snap.focusMinutes === mins;
+            return (
+              <button
+                key={mins}
+                type="button"
+                aria-pressed={selected}
+                onClick={() =>
+                  void handleConfigUpdate(
+                    mins,
+                    snap.breakMinutes,
+                    snap.chimeEnabled
+                  )
+                }
+                className="sanim-pressable sanim-chip"
+                style={{
+                  backgroundColor: selected
+                    ? "var(--sanim-accent)"
+                    : "var(--sanim-surface)",
+                  color: selected
+                    ? "var(--sanim-accent-fg)"
+                    : "var(--sanim-panel-muted)",
+                }}
+              >
+                {mins}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Break Length Row */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="text-[14px] font-medium truncate">
-              {copy.breakDurationLabel}
-            </span>
-            <div className="flex items-center gap-1">
-              {BREAK_PRESETS.map((mins) => {
-                const selected = snap.breakMinutes === mins;
-                return (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() =>
-                      void handleConfigUpdate(
-                        snap.focusMinutes,
-                        mins,
-                        snap.chimeEnabled
-                      )
-                    }
-                    className="sanim-pressable h-8 px-2.5 rounded-lg text-[13px] font-semibold cursor-pointer"
-                    style={{
-                      backgroundColor: selected
-                        ? "var(--sanim-accent)"
-                        : "var(--sanim-surface-hover)",
-                      color: selected
-                        ? "var(--sanim-accent-fg)"
-                        : "var(--sanim-panel-muted)",
-                    }}
-                  >
-                    {mins}
-                    {copy.minutesShort}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              aria-label={copy.decreaseMinutesAria}
-              disabled={snap.breakMinutes <= 1}
-              onClick={() =>
-                void handleConfigUpdate(
-                  snap.focusMinutes,
-                  snap.breakMinutes - 1,
-                  snap.chimeEnabled
-                )
-              }
-              className="sanim-pressable w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer disabled:opacity-40"
-              style={{
-                backgroundColor: "var(--sanim-surface-hover)",
-                color: "var(--sanim-panel-fg)",
-              }}
-            >
-              <Minus className="w-4 h-4" />
-            </button>
-            <span className="min-w-[44px] text-center text-[14px] font-semibold tabular-nums">
-              {snap.breakMinutes}
-              {copy.minutesShort}
-            </span>
-            <button
-              type="button"
-              aria-label={copy.increaseMinutesAria}
-              disabled={snap.breakMinutes >= 60}
-              onClick={() =>
-                void handleConfigUpdate(
-                  snap.focusMinutes,
-                  snap.breakMinutes + 1,
-                  snap.chimeEnabled
-                )
-              }
-              className="sanim-pressable w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer disabled:opacity-40"
-              style={{
-                backgroundColor: "var(--sanim-surface-hover)",
-                color: "var(--sanim-panel-fg)",
-              }}
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          </div>
+        <div className="sanim-stepper">
+          <button
+            type="button"
+            aria-label={copy.decreaseMinutesAria}
+            disabled={snap.focusMinutes <= 1}
+            onClick={() =>
+              void handleConfigUpdate(
+                Math.max(1, snap.focusMinutes - 1),
+                snap.breakMinutes,
+                snap.chimeEnabled
+              )
+            }
+            className="sanim-pressable sanim-stepper-btn"
+            style={{ color: "var(--sanim-panel-fg)" }}
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <span className="sanim-stepper-value">
+            {snap.focusMinutes}
+            {copy.minutesShort}
+          </span>
+          <button
+            type="button"
+            aria-label={copy.increaseMinutesAria}
+            disabled={snap.focusMinutes >= 180}
+            onClick={() =>
+              void handleConfigUpdate(
+                Math.min(180, snap.focusMinutes + 1),
+                snap.breakMinutes,
+                snap.chimeEnabled
+              )
+            }
+            className="sanim-pressable sanim-stepper-btn"
+            style={{ color: "var(--sanim-panel-fg)" }}
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
         </div>
-      </div>
+
+        {/* Row 2: Break length | 5 / 10 / 15 | [-] value [+] */}
+        <span className="sanim-duration-label">{copy.breakDurationLabel}</span>
+
+        <div className="sanim-chip-group">
+          {BREAK_CHIPS.map((mins) => {
+            const selected = snap.breakMinutes === mins;
+            return (
+              <button
+                key={mins}
+                type="button"
+                aria-pressed={selected}
+                onClick={() =>
+                  void handleConfigUpdate(
+                    snap.focusMinutes,
+                    mins,
+                    snap.chimeEnabled
+                  )
+                }
+                className="sanim-pressable sanim-chip"
+                style={{
+                  backgroundColor: selected
+                    ? "var(--sanim-accent)"
+                    : "var(--sanim-surface)",
+                  color: selected
+                    ? "var(--sanim-accent-fg)"
+                    : "var(--sanim-panel-muted)",
+                }}
+              >
+                {mins}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="sanim-stepper">
+          <button
+            type="button"
+            aria-label={copy.decreaseMinutesAria}
+            disabled={snap.breakMinutes <= 1}
+            onClick={() =>
+              void handleConfigUpdate(
+                snap.focusMinutes,
+                Math.max(1, snap.breakMinutes - 1),
+                snap.chimeEnabled
+              )
+            }
+            className="sanim-pressable sanim-stepper-btn"
+            style={{ color: "var(--sanim-panel-fg)" }}
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <span className="sanim-stepper-value">
+            {snap.breakMinutes}
+            {copy.minutesShort}
+          </span>
+          <button
+            type="button"
+            aria-label={copy.increaseMinutesAria}
+            disabled={snap.breakMinutes >= 60}
+            onClick={() =>
+              void handleConfigUpdate(
+                snap.focusMinutes,
+                Math.min(60, snap.breakMinutes + 1),
+                snap.chimeEnabled
+              )
+            }
+            className="sanim-pressable sanim-stepper-btn"
+            style={{ color: "var(--sanim-panel-fg)" }}
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </section>
     </div>
   );
 };

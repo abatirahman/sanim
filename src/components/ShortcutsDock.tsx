@@ -4,7 +4,6 @@ import {
   FolderOpen,
   Globe,
   Laptop,
-  Pencil,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -24,7 +23,6 @@ import type {
 interface ShortcutsDockProps {
   shortcuts: CustomShortcut[];
   copy: SanimCopy;
-  onStateSync: (next: PersistedState) => void;
   onToast: (message: string) => void;
   onOpenAdd: () => void;
   onOpenEdit: (shortcut: CustomShortcut) => void;
@@ -33,18 +31,10 @@ interface ShortcutsDockProps {
 export const ShortcutsDock: React.FC<ShortcutsDockProps> = ({
   shortcuts,
   copy,
-  onStateSync,
   onToast,
   onOpenAdd,
   onOpenEdit,
 }) => {
-  const handleRemove = async (id: string, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const updated = await deleteShortcut(id);
-    onStateSync(updated);
-  };
-
   const handleLaunch = async (sc: CustomShortcut, displayName: string) => {
     try {
       await launchShortcut(sc.id);
@@ -54,32 +44,26 @@ export const ShortcutsDock: React.FC<ShortcutsDockProps> = ({
   };
 
   return (
-    <footer
-      className="px-4 py-3 shrink-0"
-      style={{
-        borderTop: "1px solid var(--sanim-panel-border)",
-        backgroundColor: "var(--sanim-dock-bg)",
-      }}
-    >
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-[14px] font-semibold">
+    <section className="sanim-shortcuts-section">
+      {/* Header row: title on left, "+ Add" ghost button on right */}
+      <div className="sanim-shortcuts-header">
+        <span className="sanim-label" style={{ fontWeight: 600 }}>
           {copy.shortcutsHeading}
         </span>
+
         <button
           type="button"
           onClick={onOpenAdd}
-          className="sanim-pressable inline-flex items-center gap-1 min-h-[36px] px-3 rounded-xl text-[14px] font-semibold cursor-pointer"
-          style={{
-            backgroundColor: "var(--sanim-surface)",
-            color: "var(--sanim-accent)",
-          }}
+          className="sanim-pressable sanim-ghost-btn"
+          style={{ color: "var(--sanim-accent)" }}
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-3.5 h-3.5 shrink-0" />
           <span>{copy.shortcutsAddBtn}</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-4 gap-2 max-h-[124px] overflow-y-auto pr-0.5">
+      {/* Grid: repeat(auto-fill, minmax(76px, 1fr)), gap 8px, >= 76x76 tiles, 28px icon, 2-line clamp */}
+      <div className="sanim-shortcuts-grid">
         {shortcuts.map((sc) => {
           const displayName = localizeShortcutDisplayName(
             sc.kind,
@@ -88,72 +72,27 @@ export const ShortcutsDock: React.FC<ShortcutsDockProps> = ({
             copy
           );
           return (
-            <div
+            <button
               key={sc.id}
+              type="button"
+              title={displayName}
+              onClick={() => void handleLaunch(sc, displayName)}
               onContextMenu={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 onOpenEdit(sc);
               }}
-              className="group relative"
+              className="sanim-pressable sanim-shortcut-tile"
             >
-              <button
-                type="button"
-                title={displayName}
-                onClick={() => void handleLaunch(sc, displayName)}
-                className="sanim-pressable w-full min-h-[56px] py-1.5 px-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 cursor-pointer"
-                style={{
-                  backgroundColor: "var(--sanim-surface)",
-                  color: "var(--sanim-panel-fg)",
-                }}
-              >
-                <span className="text-lg leading-none">{sc.icon}</span>
-                <span
-                  className="text-[13px] font-medium truncate max-w-full"
-                  style={{ color: "var(--sanim-panel-muted)" }}
-                >
-                  {displayName}
-                </span>
-              </button>
-
-              {/* Hover Edit / Delete controls */}
-              <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-1 -right-1 flex items-center gap-0.5">
-                <button
-                  type="button"
-                  title={copy.editTooltip}
-                  aria-label={copy.editTooltip}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onOpenEdit(sc);
-                  }}
-                  className="w-6 h-6 rounded-full flex items-center justify-center shadow cursor-pointer"
-                  style={{
-                    backgroundColor: "var(--sanim-panel-solid-bg)",
-                    color: "var(--sanim-panel-fg)",
-                  }}
-                >
-                  <Pencil className="w-3 h-3" />
-                </button>
-                <button
-                  type="button"
-                  title={copy.deleteTooltip}
-                  aria-label={copy.deleteTooltip}
-                  onClick={(e) => void handleRemove(sc.id, e)}
-                  className="w-6 h-6 rounded-full flex items-center justify-center shadow cursor-pointer"
-                  style={{
-                    backgroundColor: "var(--sanim-panel-solid-bg)",
-                    color: "var(--sanim-panel-fg)",
-                  }}
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              </div>
-            </div>
+              <span className="sanim-shortcut-icon" aria-hidden="true">
+                {sc.icon}
+              </span>
+              <span className="sanim-shortcut-name">{displayName}</span>
+            </button>
           );
         })}
       </div>
-    </footer>
+    </section>
   );
 };
 
@@ -164,7 +103,6 @@ interface ShortcutEditorViewProps {
   onClose: () => void;
 }
 
-// Strictly unique icon list — zero duplicate globe emojis
 const EMOJI_CHOICES = ["🌐", "💬", "📂", "🎵", "📝", "🎮", "🛠️", "⚡"] as const;
 
 export const ShortcutEditorView: React.FC<ShortcutEditorViewProps> = ({
@@ -224,49 +162,52 @@ export const ShortcutEditorView: React.FC<ShortcutEditorViewProps> = ({
     onClose();
   };
 
+  const handleDeleteCurrent = async () => {
+    if (!editingShortcut) return;
+    const updated = await deleteShortcut(editingShortcut.id);
+    onStateSync(updated);
+    onClose();
+  };
+
   return (
-    <div
-      className="sanim-tab-fade flex-1 flex flex-col px-5 py-4 overflow-y-auto gap-3.5"
-      style={{ backgroundColor: "var(--sanim-panel-solid-bg)" }}
-    >
-      {/* Full-Panel Solid Sub-View Header */}
-      <div className="flex items-center justify-between gap-2 shrink-0">
+    <div className="sanim-tab-fade sanim-subview-body sanim-scroll-area">
+      <div className="sanim-header-row">
         <button
           type="button"
           onClick={onClose}
-          className="sanim-pressable inline-flex items-center gap-2 min-h-[40px] px-3 -ml-2 rounded-xl text-[15px] font-semibold cursor-pointer"
+          className="sanim-pressable sanim-control-btn-sm"
           style={{
             backgroundColor: "var(--sanim-surface)",
             color: "var(--sanim-panel-fg)",
           }}
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 shrink-0" />
           <span>{copy.backBtn}</span>
         </button>
 
-        <h2 className="text-[16px] font-semibold">
+        <span className="sanim-header-title">
           {editingShortcut ? copy.shortcutEditTitle : copy.shortcutAddTitle}
-        </h2>
+        </span>
       </div>
 
-      {/* 3 Everyday Shortcut Categories */}
-      <div className="grid grid-cols-3 gap-2 shrink-0">
+      {/* 3-category segmented picker */}
+      <div className="sanim-tabs-segmented">
         {(
           [
             {
               id: "preset",
               label: copy.shortcutTypeBuiltIn,
-              icon: <Laptop className="w-4 h-4" />,
+              icon: <Laptop className="w-3.5 h-3.5 shrink-0" />,
             },
             {
               id: "url",
               label: copy.shortcutTypeWebsite,
-              icon: <Globe className="w-4 h-4" />,
+              icon: <Globe className="w-3.5 h-3.5 shrink-0" />,
             },
             {
               id: "local_path",
               label: copy.shortcutTypeAppFolder,
-              icon: <FolderOpen className="w-4 h-4" />,
+              icon: <FolderOpen className="w-3.5 h-3.5 shrink-0" />,
             },
           ] as const
         ).map((flow) => {
@@ -280,29 +221,34 @@ export const ShortcutEditorView: React.FC<ShortcutEditorViewProps> = ({
                 if (flow.id === "url") setIcon("🌐");
                 if (flow.id === "local_path") setIcon("📂");
               }}
-              className="sanim-pressable flex flex-col items-center justify-center gap-1 min-h-[56px] px-2 rounded-2xl text-[13.5px] font-semibold cursor-pointer"
+              className="sanim-pressable sanim-tab-btn"
               style={{
+                gap: "var(--space-1)",
+                fontSize: "var(--font-label-size)",
                 backgroundColor: active
                   ? "var(--sanim-accent)"
-                  : "var(--sanim-surface)",
+                  : "transparent",
                 color: active
                   ? "var(--sanim-accent-fg)"
-                  : "var(--sanim-panel-fg)",
+                  : "var(--sanim-panel-muted)",
               }}
             >
               {flow.icon}
-              <span className="text-center leading-tight">{flow.label}</span>
+              <span>{flow.label}</span>
             </button>
           );
         })}
       </div>
 
       {kind === "preset" ? (
-        <div className="space-y-2.5 flex-1">
-          <p
-            className="text-[14px]"
-            style={{ color: "var(--sanim-panel-muted)" }}
-          >
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-2)",
+          }}
+        >
+          <p className="sanim-label" style={{ margin: 0 }}>
             {copy.builtInHelper}
           </p>
           {builtInPresets.map((preset) => (
@@ -310,16 +256,26 @@ export const ShortcutEditorView: React.FC<ShortcutEditorViewProps> = ({
               key={preset.target}
               type="button"
               onClick={() => void handleAddPreset(preset)}
-              className="sanim-pressable w-full flex items-center gap-3.5 p-3.5 rounded-2xl text-left cursor-pointer min-h-[62px]"
-              style={{ backgroundColor: "var(--sanim-surface)" }}
+              className="sanim-pressable"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "var(--space-3)",
+                padding: "var(--space-3)",
+                borderRadius: "var(--radius-card)",
+                border: 0,
+                backgroundColor: "var(--sanim-surface)",
+                color: "var(--sanim-panel-fg)",
+                textAlign: "left",
+                cursor: "pointer",
+              }}
             >
-              <span className="text-2xl leading-none">{preset.icon}</span>
+              <span style={{ fontSize: "24px", lineHeight: 1 }}>
+                {preset.icon}
+              </span>
               <div>
-                <div className="text-[15px] font-semibold">{preset.name}</div>
-                <div
-                  className="text-[13.5px] mt-0.5"
-                  style={{ color: "var(--sanim-panel-muted)" }}
-                >
+                <div style={{ fontWeight: 600 }}>{preset.name}</div>
+                <div className="sanim-label">
                   {copy.presetAddSubtitle(preset.name)}
                 </div>
               </div>
@@ -329,109 +285,154 @@ export const ShortcutEditorView: React.FC<ShortcutEditorViewProps> = ({
       ) : (
         <form
           onSubmit={(e) => void handleSaveCustom(e)}
-          className="flex-1 flex flex-col justify-between gap-3.5"
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-3)",
+          }}
         >
-          <div className="space-y-3">
-            {kind === "local_path" && (
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handlePickLocal(false)}
-                  className="sanim-pressable min-h-[42px] px-3 rounded-xl text-[14px] font-semibold cursor-pointer"
-                  style={{ backgroundColor: "var(--sanim-surface-hover)" }}
-                >
-                  {copy.pickAppBtn}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handlePickLocal(true)}
-                  className="sanim-pressable min-h-[42px] px-3 rounded-xl text-[14px] font-semibold cursor-pointer"
-                  style={{ backgroundColor: "var(--sanim-surface-hover)" }}
-                >
-                  {copy.pickFolderBtn}
-                </button>
-              </div>
-            )}
-
-            <div>
-              <label className="block text-[14px] font-semibold mb-1.5">
-                {kind === "url"
-                  ? copy.websiteAddressLabel
-                  : copy.chosenAppFolderLabel}
-              </label>
-              <input
-                type="text"
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-                placeholder={
-                  kind === "url"
-                    ? copy.websiteAddressPlaceholder
-                    : copy.chosenAppFolderPlaceholder
-                }
-                className="w-full h-11 px-3.5 rounded-xl text-[14.5px] outline-none"
+          {kind === "local_path" && (
+            <div className="sanim-screenshot-bar">
+              <button
+                type="button"
+                onClick={() => void handlePickLocal(false)}
+                className="sanim-pressable sanim-control-btn-sm"
                 style={{
-                  backgroundColor: "var(--sanim-surface)",
+                  backgroundColor: "var(--sanim-surface-hover)",
                   color: "var(--sanim-panel-fg)",
                 }}
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-[14px] font-semibold mb-1.5">
-                {copy.shortcutNameLabel}
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={
-                  kind === "url"
-                    ? copy.shortcutNameWebPlaceholder
-                    : copy.shortcutNameLocalPlaceholder
-                }
-                className="w-full h-11 px-3.5 rounded-xl text-[14.5px] outline-none"
+              >
+                {copy.pickAppBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handlePickLocal(true)}
+                className="sanim-pressable sanim-control-btn-sm"
                 style={{
-                  backgroundColor: "var(--sanim-surface)",
+                  backgroundColor: "var(--sanim-surface-hover)",
                   color: "var(--sanim-panel-fg)",
                 }}
-                required
-              />
+              >
+                {copy.pickFolderBtn}
+              </button>
             </div>
+          )}
 
-            <div>
-              <label className="block text-[14px] font-semibold mb-1.5">
-                {copy.shortcutIconLabel}
-              </label>
-              <div className="grid grid-cols-8 gap-1.5">
-                {EMOJI_CHOICES.map((em) => {
-                  const selected = icon === em;
-                  return (
-                    <button
-                      key={em}
-                      type="button"
-                      onClick={() => setIcon(em)}
-                      className="sanim-pressable h-10 rounded-xl flex items-center justify-center text-lg cursor-pointer"
-                      style={{
-                        backgroundColor: selected
-                          ? "var(--sanim-accent-soft)"
-                          : "var(--sanim-surface)",
-                        boxShadow: selected
-                          ? "inset 0 0 0 2px var(--sanim-accent)"
-                          : "none",
-                      }}
-                    >
-                      {em}
-                    </button>
-                  );
-                })}
-              </div>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--space-1)",
+            }}
+          >
+            <label className="sanim-label">
+              {kind === "url"
+                ? copy.websiteAddressLabel
+                : copy.chosenAppFolderLabel}
+            </label>
+            <input
+              type="text"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+              placeholder={
+                kind === "url"
+                  ? copy.websiteAddressPlaceholder
+                  : copy.chosenAppFolderPlaceholder
+              }
+              style={{
+                minHeight: "var(--control-sm)",
+                padding: "0 var(--space-3)",
+                borderRadius: "var(--radius-control)",
+                border: 0,
+                outline: "none",
+                backgroundColor: "var(--sanim-surface)",
+                color: "var(--sanim-panel-fg)",
+              }}
+              required
+            />
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--space-1)",
+            }}
+          >
+            <label className="sanim-label">{copy.shortcutNameLabel}</label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={
+                kind === "url"
+                  ? copy.shortcutNameWebPlaceholder
+                  : copy.shortcutNameLocalPlaceholder
+              }
+              style={{
+                minHeight: "var(--control-sm)",
+                padding: "0 var(--space-3)",
+                borderRadius: "var(--radius-control)",
+                border: 0,
+                outline: "none",
+                backgroundColor: "var(--sanim-surface)",
+                color: "var(--sanim-panel-fg)",
+              }}
+              required
+            />
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--space-1)",
+            }}
+          >
+            <label className="sanim-label">{copy.shortcutIconLabel}</label>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(8, minmax(0, 1fr))",
+                gap: "var(--space-1)",
+              }}
+            >
+              {EMOJI_CHOICES.map((em) => {
+                const selected = icon === em;
+                return (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => setIcon(em)}
+                    className="sanim-pressable"
+                    style={{
+                      minHeight: "var(--control-sm)",
+                      minWidth: "32px",
+                      borderRadius: "var(--radius-control)",
+                      border: 0,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: "18px",
+                      cursor: "pointer",
+                      backgroundColor: selected
+                        ? "var(--sanim-accent-soft)"
+                        : "var(--sanim-surface)",
+                      boxShadow: selected
+                        ? "inset 0 0 0 2px var(--sanim-accent)"
+                        : "none",
+                    }}
+                  >
+                    {em}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <button
             type="submit"
-            className="sanim-pressable w-full min-h-[44px] rounded-2xl text-[15px] font-semibold shadow-sm cursor-pointer"
+            className="sanim-pressable sanim-primary-btn"
             style={{
               backgroundColor: "var(--sanim-accent)",
               color: "var(--sanim-accent-fg)",
@@ -442,6 +443,21 @@ export const ShortcutEditorView: React.FC<ShortcutEditorViewProps> = ({
               : copy.shortcutAddConfirmBtn}
           </button>
         </form>
+      )}
+
+      {editingShortcut && (
+        <button
+          type="button"
+          onClick={() => void handleDeleteCurrent()}
+          className="sanim-pressable sanim-control-btn-sm"
+          style={{
+            backgroundColor: "var(--sanim-surface)",
+            color: "var(--sanim-panel-muted)",
+          }}
+        >
+          <Trash2 className="w-4 h-4 shrink-0" />
+          <span>{copy.deleteTooltip}</span>
+        </button>
       )}
     </div>
   );

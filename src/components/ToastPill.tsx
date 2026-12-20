@@ -6,23 +6,29 @@ interface ToastPillProps {
 }
 
 export const ToastPill: React.FC<ToastPillProps> = ({ message }) => {
-  const visible = Boolean(message);
+  if (!message) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4">
+    <div className="sanim-tab-fade sanim-toast-bar">
       <div
         role="status"
         aria-live="polite"
-        className={`sanim-toast-pill ${
-          visible ? "is-visible" : "is-hidden"
-        } flex items-center gap-2 px-4 py-2.5 rounded-full text-[14px] font-semibold shadow-xl`}
         style={{
+          minHeight: "var(--control-sm)",
+          padding: "0 var(--space-4)",
+          borderRadius: "var(--radius-chip)",
           backgroundColor: "var(--sanim-accent)",
           color: "var(--sanim-accent-fg)",
+          fontSize: "var(--font-body-size)",
+          lineHeight: "var(--font-body-line)",
+          fontWeight: 600,
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "var(--space-2)",
         }}
       >
         <Check className="w-4 h-4 shrink-0" />
-        <span className="truncate max-w-[310px]">{message ?? ""}</span>
+        <span>{message}</span>
       </div>
     </div>
   );

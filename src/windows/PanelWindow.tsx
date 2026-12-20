@@ -1,11 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ChevronDown,
-  Crop,
-  Monitor,
-  Pin,
-  Settings,
-} from "lucide-react";
+import { Crop, Monitor, Pin, Settings, X } from "lucide-react";
 import { NotesTodoTab } from "../components/NotesTodoTab";
 import { OnboardingView } from "../components/OnboardingView";
 import { PomodoroTab } from "../components/PomodoroTab";
@@ -59,14 +53,13 @@ export const PanelWindow: React.FC = () => {
   const [phase, setPhase] = useState<PanelAnimPhase>("open");
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("notes");
   const [subView, setSubView] = useState<ActiveSubView>({ kind: "none" });
-  const [screenshotMenuOpen, setScreenshotMenuOpen] = useState(false);
+  const [screenshotBarOpen, setScreenshotBarOpen] = useState(false);
   const [appState, setAppState] = useState<PersistedState | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [screenshotBusy, setScreenshotBusy] = useState(false);
 
   const closeFallbackTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
-  const screenshotMenuRef = useRef<HTMLDivElement | null>(null);
   const languageRef = useRef<Language>("en");
 
   const language: Language = appState?.language ?? "en";
@@ -96,7 +89,7 @@ export const PanelWindow: React.FC = () => {
       clearCloseTimer();
       setOrigin(nextOrigin);
       setIsPinned(nextPinned);
-      setScreenshotMenuOpen(false);
+      setScreenshotBarOpen(false);
       setPhase("entering");
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
@@ -109,7 +102,7 @@ export const PanelWindow: React.FC = () => {
 
   const triggerCloseAnimation = useCallback(() => {
     clearCloseTimer();
-    setScreenshotMenuOpen(false);
+    setScreenshotBarOpen(false);
     setPhase("closing");
     closeFallbackTimerRef.current = window.setTimeout(() => {
       setPhase("closed");
@@ -174,27 +167,12 @@ export const PanelWindow: React.FC = () => {
     };
   }, [clearCloseTimer, showToast, triggerCloseAnimation, triggerOpenAnimation]);
 
-  // Close screenshot mini-menu when clicking outside it
-  useEffect(() => {
-    if (!screenshotMenuOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (
-        screenshotMenuRef.current &&
-        !screenshotMenuRef.current.contains(e.target as Node)
-      ) {
-        setScreenshotMenuOpen(false);
-      }
-    };
-    window.addEventListener("pointerdown", onPointerDown);
-    return () => window.removeEventListener("pointerdown", onPointerDown);
-  }, [screenshotMenuOpen]);
-
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        if (screenshotMenuOpen) {
-          setScreenshotMenuOpen(false);
+        if (screenshotBarOpen) {
+          setScreenshotBarOpen(false);
         } else if (subView.kind !== "none") {
           setSubView({ kind: "none" });
         } else {
@@ -204,7 +182,7 @@ export const PanelWindow: React.FC = () => {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [screenshotMenuOpen, subView.kind]);
+  }, [screenshotBarOpen, subView.kind]);
 
   const handleTransitionEnd = (e: React.TransitionEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return;
@@ -222,7 +200,7 @@ export const PanelWindow: React.FC = () => {
   };
 
   const handleFullScreenCapture = async () => {
-    setScreenshotMenuOpen(false);
+    setScreenshotBarOpen(false);
     if (screenshotBusy) return;
     setScreenshotBusy(true);
     try {
@@ -235,7 +213,7 @@ export const PanelWindow: React.FC = () => {
   };
 
   const handleRegionSnipCapture = async () => {
-    setScreenshotMenuOpen(false);
+    setScreenshotBarOpen(false);
     if (screenshotBusy) return;
     setScreenshotBusy(true);
     try {
@@ -284,153 +262,185 @@ export const PanelWindow: React.FC = () => {
   const theme = appState?.theme ?? DEFAULT_THEME;
   const onboardingDone = appState ? appState.onboarding_completed : true;
   const isSettingsOpen = subView.kind === "settings";
+  const showMainWorkspace = onboardingDone && subView.kind === "none";
+  const stageAlign = origin.startsWith("bottom") ? "align-bottom" : "align-top";
 
   const tabs: { id: WorkspaceTab; label: string }[] = [
     { id: "notes", label: copy.tabNotes },
     { id: "snippets", label: copy.tabQuickText },
     { id: "pomodoro", label: copy.tabFocusTimer },
   ];
-  const activeTabIndex = tabs.findIndex((t) => t.id === activeTab);
 
   return (
-    <div className="w-full h-full p-1.5 bg-transparent">
+    <div className={`sanim-panel-stage ${stageAlign}`}>
       <div
         onTransitionEnd={handleTransitionEnd}
         style={{
           transformOrigin: originToCssTransformOrigin(origin),
         }}
-        className={`sanim-panel-surface state-${phase} relative w-full h-full rounded-2xl shadow-2xl backdrop-blur-xl flex flex-col overflow-hidden`}
+        className={`sanim-panel-surface state-${phase}`}
       >
-        {/* Zone 1: Clean Top Header (Plain "Sanim" title — NO colored status dot) */}
-        <header
-          className="relative z-30 flex items-center justify-between px-4 py-3 shrink-0"
-          style={{ borderBottom: "1px solid var(--sanim-panel-border)" }}
-        >
-          <span className="text-[17px] font-semibold tracking-tight">
-            {copy.appName}
-          </span>
+        {/* Sticky Top Chrome: Header + Optional Screenshot Bar + Equal-Width Tabs */}
+        <header className="sanim-sticky-chrome">
+          {/* Row 1: Title on left, 36x36 icon buttons (Screenshot, Pin, Settings, Close) on right */}
+          <div className="sanim-header-row">
+            <span className="sanim-header-title">{copy.appName}</span>
 
-          <div className="flex items-center gap-1.5">
-            {/* Clear Labeled Screenshot Button + Solid Mini-Menu */}
-            <div ref={screenshotMenuRef} className="relative">
+            <div className="sanim-header-actions">
               <button
                 type="button"
                 disabled={screenshotBusy}
-                aria-expanded={screenshotMenuOpen}
-                aria-haspopup="menu"
-                onClick={() => setScreenshotMenuOpen((open) => !open)}
-                className="sanim-pressable inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-xl text-[14px] font-semibold cursor-pointer"
+                title={copy.screenshotBtn}
+                aria-label={copy.screenshotBtn}
+                aria-expanded={screenshotBarOpen}
+                onClick={() => setScreenshotBarOpen((open) => !open)}
+                className="sanim-pressable sanim-icon-btn"
                 style={{
-                  backgroundColor: screenshotMenuOpen
+                  backgroundColor: screenshotBarOpen
                     ? "var(--sanim-accent)"
                     : "var(--sanim-surface)",
-                  color: screenshotMenuOpen
+                  color: screenshotBarOpen
                     ? "var(--sanim-accent-fg)"
-                    : "var(--sanim-panel-fg)",
+                    : "var(--sanim-panel-muted)",
                 }}
               >
-                <Monitor className="w-4 h-4 shrink-0" />
-                <span>{copy.screenshotBtn}</span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                <Monitor className="w-4 h-4" />
               </button>
 
-              {screenshotMenuOpen && (
-                <div
-                  role="menu"
-                  className="sanim-tab-fade absolute right-0 mt-2 w-48 p-1.5 rounded-2xl shadow-2xl flex flex-col gap-1 z-50"
-                  style={{
-                    backgroundColor: "var(--sanim-panel-solid-bg)",
-                    border: "1px solid var(--sanim-panel-border)",
-                  }}
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleFullScreenCapture()}
-                    className="sanim-pressable w-full min-h-[42px] px-3 rounded-xl flex items-center gap-2.5 text-left text-[14px] font-semibold cursor-pointer"
-                    style={{
-                      backgroundColor: "var(--sanim-surface)",
-                      color: "var(--sanim-panel-fg)",
-                    }}
-                  >
-                    <Monitor
-                      className="w-4 h-4 shrink-0"
-                      style={{ color: "var(--sanim-accent)" }}
-                    />
-                    <span>{copy.screenshotFullScreen}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleRegionSnipCapture()}
-                    className="sanim-pressable w-full min-h-[42px] px-3 rounded-xl flex items-center gap-2.5 text-left text-[14px] font-semibold cursor-pointer"
-                    style={{
-                      backgroundColor: "var(--sanim-surface)",
-                      color: "var(--sanim-panel-fg)",
-                    }}
-                  >
-                    <Crop
-                      className="w-4 h-4 shrink-0"
-                      style={{ color: "var(--sanim-accent)" }}
-                    />
-                    <span>{copy.screenshotSelectArea}</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              title={isPinned ? copy.unpinPanelTooltip : copy.pinPanelTooltip}
-              aria-label={
-                isPinned ? copy.unpinPanelTooltip : copy.pinPanelTooltip
-              }
-              aria-pressed={isPinned}
-              onClick={() => void handleTogglePin()}
-              className="sanim-pressable w-[38px] h-[38px] rounded-xl flex items-center justify-center cursor-pointer"
-              style={{
-                backgroundColor: isPinned
-                  ? "var(--sanim-accent-soft)"
-                  : "var(--sanim-surface)",
-                color: isPinned
-                  ? "var(--sanim-accent)"
-                  : "var(--sanim-panel-muted)",
-              }}
-            >
-              <Pin className="w-4 h-4" />
-            </button>
-
-            {onboardingDone && (
               <button
                 type="button"
-                title={copy.settingsTooltip}
-                aria-label={copy.settingsTooltip}
-                aria-pressed={isSettingsOpen}
-                onClick={() =>
-                  setSubView((cur) =>
-                    cur.kind === "settings"
-                      ? { kind: "none" }
-                      : { kind: "settings" }
-                  )
+                title={
+                  isPinned ? copy.unpinPanelTooltip : copy.pinPanelTooltip
                 }
-                className="sanim-pressable w-[38px] h-[38px] rounded-xl flex items-center justify-center cursor-pointer"
+                aria-label={
+                  isPinned ? copy.unpinPanelTooltip : copy.pinPanelTooltip
+                }
+                aria-pressed={isPinned}
+                onClick={() => void handleTogglePin()}
+                className="sanim-pressable sanim-icon-btn"
                 style={{
-                  backgroundColor: isSettingsOpen
+                  backgroundColor: isPinned
                     ? "var(--sanim-accent-soft)"
                     : "var(--sanim-surface)",
-                  color: isSettingsOpen
+                  color: isPinned
                     ? "var(--sanim-accent)"
                     : "var(--sanim-panel-muted)",
                 }}
               >
-                <Settings className="w-4 h-4" />
+                <Pin className="w-4 h-4" />
               </button>
-            )}
+
+              {onboardingDone && (
+                <button
+                  type="button"
+                  title={copy.settingsTooltip}
+                  aria-label={copy.settingsTooltip}
+                  aria-pressed={isSettingsOpen}
+                  onClick={() =>
+                    setSubView((cur) =>
+                      cur.kind === "settings"
+                        ? { kind: "none" }
+                        : { kind: "settings" }
+                    )
+                  }
+                  className="sanim-pressable sanim-icon-btn"
+                  style={{
+                    backgroundColor: isSettingsOpen
+                      ? "var(--sanim-accent-soft)"
+                      : "var(--sanim-surface)",
+                    color: isSettingsOpen
+                      ? "var(--sanim-accent)"
+                      : "var(--sanim-panel-muted)",
+                  }}
+                >
+                  <Settings className="w-4 h-4" />
+                </button>
+              )}
+
+              {/* Close button anchored inside panel's top-right corner area */}
+              <button
+                type="button"
+                title={copy.closeBubbleAria}
+                aria-label={copy.closeBubbleAria}
+                onClick={() => void closePanel()}
+                className="sanim-pressable sanim-icon-btn"
+                style={{
+                  backgroundColor: "var(--sanim-surface)",
+                  color: "var(--sanim-panel-muted)",
+                }}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
+
+          {/* Row 2 (when Screenshot toggled): full-width 2-column in-flow action bar */}
+          {screenshotBarOpen && (
+            <div className="sanim-tab-fade sanim-screenshot-bar">
+              <button
+                type="button"
+                onClick={() => void handleFullScreenCapture()}
+                className="sanim-pressable sanim-control-btn-sm"
+                style={{
+                  backgroundColor: "var(--sanim-surface)",
+                  color: "var(--sanim-panel-fg)",
+                }}
+              >
+                <Monitor
+                  className="w-4 h-4 shrink-0"
+                  style={{ color: "var(--sanim-accent)" }}
+                />
+                <span>{copy.screenshotFullScreen}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleRegionSnipCapture()}
+                className="sanim-pressable sanim-control-btn-sm"
+                style={{
+                  backgroundColor: "var(--sanim-surface)",
+                  color: "var(--sanim-panel-fg)",
+                }}
+              >
+                <Crop
+                  className="w-4 h-4 shrink-0"
+                  style={{ color: "var(--sanim-accent)" }}
+                />
+                <span>{copy.screenshotSelectArea}</span>
+              </button>
+            </div>
+          )}
+
+          {/* Equal-width 3-column Tabs Segmented Control (40px high, 4px inner padding) */}
+          {showMainWorkspace && (
+            <nav aria-label="Workspace" className="sanim-tabs-segmented">
+              {tabs.map((tab) => {
+                const selected = tab.id === activeTab;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-current={selected ? "page" : undefined}
+                    onClick={() => setActiveTab(tab.id)}
+                    className="sanim-pressable sanim-tab-btn"
+                    style={{
+                      backgroundColor: selected
+                        ? "var(--sanim-accent)"
+                        : "transparent",
+                      color: selected
+                        ? "var(--sanim-accent-fg)"
+                        : "var(--sanim-panel-muted)",
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
         </header>
 
-        {/* Body: 1-Step Onboarding | Solid Settings Sub-View | Solid Add Shortcut Sub-View | Main 3-Zone Workspace */}
+        {/* Scrollable Content Area (16px padding, 16px section gap) */}
         {!onboardingDone ? (
           <OnboardingView
             initialTheme={theme}
@@ -457,68 +467,28 @@ export const PanelWindow: React.FC = () => {
             onClose={() => setSubView({ kind: "none" })}
           />
         ) : (
-          <>
-            {/* Zone 2: Center Workspace (3 Everyday Tabs + GPU Sliding Pill Indicator) */}
-            <div className="px-4 pt-3 shrink-0">
-              <div
-                className="relative grid grid-cols-3 p-1 rounded-2xl"
-                style={{ backgroundColor: "var(--sanim-surface)" }}
-              >
-                <div
-                  aria-hidden="true"
-                  className="sanim-tab-pill absolute top-1 bottom-1 left-1 rounded-xl"
-                  style={{
-                    width: "calc((100% - 0.5rem) / 3)",
-                    backgroundColor: "var(--sanim-accent)",
-                    transform: `translateX(${activeTabIndex * 100}%)`,
-                  }}
-                />
-                {tabs.map((tab) => {
-                  const selected = tab.id === activeTab;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setActiveTab(tab.id)}
-                      className="relative z-10 flex items-center justify-center min-h-[40px] px-2 text-[14px] font-semibold rounded-xl cursor-pointer transition-opacity"
-                      style={{
-                        color: selected
-                          ? "var(--sanim-accent-fg)"
-                          : "var(--sanim-panel-muted)",
-                      }}
-                    >
-                      <span className="truncate">{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          <main className="sanim-panel-body sanim-scroll-area">
+            {activeTab === "notes" && (
+              <NotesTodoTab
+                notes={appState?.notes ?? ""}
+                todos={appState?.todos ?? []}
+                copy={copy}
+                onStateSync={setAppState}
+              />
+            )}
+            {activeTab === "snippets" && (
+              <SnippetsTab
+                snippets={appState?.snippets ?? []}
+                copy={copy}
+                onStateSync={setAppState}
+                onLocalToast={showToast}
+              />
+            )}
+            {activeTab === "pomodoro" && <PomodoroTab copy={copy} />}
 
-            <main className="flex-1 min-h-0 px-4 py-3 overflow-hidden">
-              {activeTab === "notes" && (
-                <NotesTodoTab
-                  notes={appState?.notes ?? ""}
-                  todos={appState?.todos ?? []}
-                  copy={copy}
-                  onStateSync={setAppState}
-                />
-              )}
-              {activeTab === "snippets" && (
-                <SnippetsTab
-                  snippets={appState?.snippets ?? []}
-                  copy={copy}
-                  onStateSync={setAppState}
-                  onLocalToast={showToast}
-                />
-              )}
-              {activeTab === "pomodoro" && <PomodoroTab copy={copy} />}
-            </main>
-
-            {/* Zone 3: Bottom Dock ("My Shortcuts") */}
             <ShortcutsDock
               shortcuts={appState?.custom_shortcuts ?? []}
               copy={copy}
-              onStateSync={setAppState}
               onToast={showToast}
               onOpenAdd={() =>
                 setSubView({ kind: "shortcut_editor", editing: null })
@@ -527,10 +497,10 @@ export const PanelWindow: React.FC = () => {
                 setSubView({ kind: "shortcut_editor", editing: sc })
               }
             />
-          </>
+          </main>
         )}
 
-        {/* 1.5s Floating Toast Pill */}
+        {/* Toast confirmation bar */}
         <ToastPill message={toastMessage} />
       </div>
     </div>

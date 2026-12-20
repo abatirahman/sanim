@@ -6,6 +6,11 @@ dist/
 dist-ssr/
 *.local
 
+# Environment files
+.env
+.env.*
+!.env.example
+
 # Rust / Tauri build artifacts
 src-tauri/target/
 src-tauri/gen/
@@ -20,8 +25,3 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
-
-# Dependencies & Build Artifacts
-node_modules/
-dist/
-src-tauri/target/

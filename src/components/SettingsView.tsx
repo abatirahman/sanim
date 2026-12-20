@@ -46,30 +46,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <div
-      className="sanim-tab-fade flex-1 flex flex-col px-5 py-4 overflow-y-auto gap-4"
-      style={{ backgroundColor: "var(--sanim-panel-solid-bg)" }}
-    >
-      {/* Clean Sub-View Header (no WCAG jargon badge) */}
-      <div className="flex items-center">
+    <div className="sanim-tab-fade sanim-subview-body sanim-scroll-area">
+      <div className="sanim-header-row">
         <button
           type="button"
           onClick={onClose}
-          className="sanim-pressable inline-flex items-center gap-2 min-h-[40px] px-3 -ml-2 rounded-xl text-[15px] font-semibold cursor-pointer"
+          className="sanim-pressable sanim-control-btn-sm"
           style={{
-            color: "var(--sanim-panel-fg)",
             backgroundColor: "var(--sanim-surface)",
+            color: "var(--sanim-panel-fg)",
           }}
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 shrink-0" />
           <span>{copy.backBtn}</span>
         </button>
+
+        <span className="sanim-header-title">{copy.settingsTitle}</span>
       </div>
 
       {/* Language Selector */}
-      <section className="space-y-2">
-        <div className="text-[15px] font-semibold">{copy.languageLabel}</div>
-        <div className="grid grid-cols-2 gap-2">
+      <section
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--space-2)",
+        }}
+      >
+        <span className="sanim-label">{copy.languageLabel}</span>
+        <div className="sanim-screenshot-bar">
           {(
             [
               { id: "en", label: "English" },
@@ -82,8 +86,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 key={opt.id}
                 type="button"
                 onClick={() => onChangeLanguage(opt.id)}
-                className="sanim-pressable min-h-[42px] px-3 rounded-xl text-[14px] font-semibold cursor-pointer"
+                className="sanim-pressable sanim-control-btn-sm"
                 style={{
+                  fontWeight: 600,
                   backgroundColor: active
                     ? "var(--sanim-accent)"
                     : "var(--sanim-surface)",
@@ -100,25 +105,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </section>
 
       {/* Theme Mode Selector */}
-      <section className="space-y-2">
-        <div className="text-[15px] font-semibold">{copy.appearanceLabel}</div>
-        <div className="grid grid-cols-3 gap-2">
+      <section
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--space-2)",
+        }}
+      >
+        <span className="sanim-label">{copy.appearanceLabel}</span>
+        <div className="sanim-tabs-segmented">
           {(
             [
               {
                 id: "dark",
                 label: copy.modeDark,
-                icon: <Moon className="w-4 h-4" />,
+                icon: <Moon className="w-3.5 h-3.5 shrink-0" />,
               },
               {
                 id: "light",
                 label: copy.modeLight,
-                icon: <Sun className="w-4 h-4" />,
+                icon: <Sun className="w-3.5 h-3.5 shrink-0" />,
               },
               {
                 id: "custom",
                 label: copy.modeCustom,
-                icon: <Palette className="w-4 h-4" />,
+                icon: <Palette className="w-3.5 h-3.5 shrink-0" />,
               },
             ] as const
           ).map((item) => {
@@ -128,14 +139,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => handleModeSwitch(item.id)}
-                className="sanim-pressable flex items-center justify-center gap-1.5 min-h-[42px] px-2 rounded-xl text-[14px] font-semibold cursor-pointer"
+                className="sanim-pressable sanim-tab-btn"
                 style={{
+                  gap: "var(--space-1)",
                   backgroundColor: active
                     ? "var(--sanim-accent)"
-                    : "var(--sanim-surface)",
+                    : "transparent",
                   color: active
                     ? "var(--sanim-accent-fg)"
-                    : "var(--sanim-panel-fg)",
+                    : "var(--sanim-panel-muted)",
                 }}
               >
                 {item.icon}
@@ -146,11 +158,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </section>
 
-      {/* Accent Color (No raw #hex code display) */}
-      <section className="space-y-2">
-        <div className="text-[15px] font-semibold">{copy.accentColorLabel}</div>
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2">
+      {/* Accent Color */}
+      <section
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--space-2)",
+        }}
+      >
+        <span className="sanim-label">{copy.accentColorLabel}</span>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "var(--space-2)",
+            flexWrap: "wrap",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--space-2)",
+            }}
+          >
             {ACCENT_PRESETS.map((preset) => {
               const selected =
                 theme.accent_color.toLowerCase() === preset.hex.toLowerCase();
@@ -162,11 +194,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onClick={() =>
                     onChangeTheme({ ...theme, accent_color: preset.hex })
                   }
-                  className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
                   style={{
+                    width: "32px",
+                    height: "32px",
+                    borderRadius: "var(--radius-chip)",
+                    border: 0,
+                    cursor: "pointer",
                     backgroundColor: preset.hex,
                     outline: selected
-                      ? "2.5px solid var(--sanim-panel-fg)"
+                      ? "2px solid var(--sanim-panel-fg)"
                       : "none",
                     outlineOffset: "2px",
                   }}
@@ -176,7 +212,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           <label
-            className="sanim-pressable min-h-[40px] px-3 rounded-xl text-[14px] font-medium cursor-pointer inline-flex items-center gap-2"
+            className="sanim-pressable sanim-control-btn-sm"
             style={{ backgroundColor: "var(--sanim-surface)" }}
           >
             <input
@@ -185,25 +221,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onChange={(e) =>
                 onChangeTheme({ ...theme, accent_color: e.target.value })
               }
-              className="w-5 h-5 border-0 p-0 bg-transparent cursor-pointer"
+              style={{
+                width: "20px",
+                height: "20px",
+                border: 0,
+                padding: 0,
+                background: "transparent",
+                cursor: "pointer",
+              }}
             />
             <span>{copy.chooseColorBtn}</span>
           </label>
         </div>
       </section>
 
-      {/* Custom Theme Background & Opacity (>= 65%, no raw #hex strings) */}
+      {/* Custom Theme Background & Solidness */}
       {theme.mode === "custom" && (
         <section
-          className="p-3.5 rounded-2xl flex flex-col gap-3.5"
-          style={{ backgroundColor: "var(--sanim-surface)" }}
+          className="sanim-card"
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-3)",
+          }}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[14px] font-semibold">
-              {copy.panelColorLabel}
-            </span>
+          <div className="sanim-header-row">
+            <span style={{ fontWeight: 600 }}>{copy.panelColorLabel}</span>
             <label
-              className="sanim-pressable min-h-[40px] px-3 rounded-xl text-[14px] font-medium cursor-pointer inline-flex items-center gap-2"
+              className="sanim-pressable sanim-control-btn-sm"
               style={{ backgroundColor: "var(--sanim-surface-hover)" }}
             >
               <input
@@ -216,16 +261,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     panel_bg_color: e.target.value,
                   })
                 }
-                className="w-5 h-5 border-0 p-0 bg-transparent cursor-pointer"
+                style={{
+                  width: "20px",
+                  height: "20px",
+                  border: 0,
+                  padding: 0,
+                  background: "transparent",
+                  cursor: "pointer",
+                }}
               />
               <span>{copy.chooseColorBtn}</span>
             </label>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between text-[14px] mb-1.5">
-              <span className="font-medium">{copy.panelSolidnessLabel}</span>
-              <span style={{ color: "var(--sanim-panel-muted)" }}>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--space-2)",
+            }}
+          >
+            <div className="sanim-header-row">
+              <span>{copy.panelSolidnessLabel}</span>
+              <span
+                className="sanim-label"
+                style={{ fontVariantNumeric: "tabular-nums" }}
+              >
                 {Math.round(Math.max(0.65, theme.panel_opacity) * 100)}%
               </span>
             </div>
@@ -242,19 +303,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   panel_opacity: Math.max(0.65, Number(e.target.value) / 100),
                 })
               }
-              className="w-full h-2 accent-[var(--sanim-accent)] cursor-pointer"
+              className="w-full accent-[var(--sanim-accent)] cursor-pointer"
             />
           </div>
         </section>
       )}
 
-      {/* Bubble Size (48px - 56px) */}
-      <section className="space-y-1.5">
-        <div className="flex items-center justify-between text-[15px]">
-          <span className="font-semibold">{copy.bubbleSizeLabel}</span>
+      {/* Bubble Size */}
+      <section
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--space-2)",
+        }}
+      >
+        <div className="sanim-header-row">
+          <span className="sanim-label">{copy.bubbleSizeLabel}</span>
           <span
-            className="text-[14px]"
-            style={{ color: "var(--sanim-panel-muted)" }}
+            className="sanim-label"
+            style={{ fontVariantNumeric: "tabular-nums" }}
           >
             {theme.bubble_size} px
           </span>
@@ -271,37 +338,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               bubble_size: Math.max(48, Math.min(56, Number(e.target.value))),
             })
           }
-          className="w-full h-2 accent-[var(--sanim-accent)] cursor-pointer"
+          className="w-full accent-[var(--sanim-accent)] cursor-pointer"
         />
-        <div
-          className="flex justify-between text-[13px]"
-          style={{ color: "var(--sanim-panel-muted)" }}
-        >
-          <span>{copy.bubbleSmaller}</span>
-          <span>{copy.bubbleLarger}</span>
+        <div className="sanim-header-row">
+          <span className="sanim-label">{copy.bubbleSmaller}</span>
+          <span className="sanim-label">{copy.bubbleLarger}</span>
         </div>
       </section>
 
       {/* Autostart on Boot Toggle */}
       <section
-        className="p-3.5 rounded-2xl flex items-center justify-between gap-3"
-        style={{ backgroundColor: "var(--sanim-surface)" }}
+        className="sanim-card"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "var(--space-3)",
+        }}
       >
-        <div className="flex items-center gap-3 min-w-0">
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--space-3)",
+          }}
+        >
           <Power
             className="w-5 h-5 shrink-0"
             style={{ color: "var(--sanim-accent)" }}
           />
-          <div className="min-w-0">
-            <div className="text-[15px] font-semibold leading-snug">
-              {copy.autostartSettingTitle}
-            </div>
-            <div
-              className="text-[13px] leading-snug mt-0.5"
-              style={{ color: "var(--sanim-panel-muted)" }}
-            >
-              {copy.autostartSettingDesc}
-            </div>
+          <div>
+            <div style={{ fontWeight: 600 }}>{copy.autostartSettingTitle}</div>
+            <div className="sanim-label">{copy.autostartSettingDesc}</div>
           </div>
         </div>
 
@@ -310,18 +378,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           role="switch"
           aria-checked={autostartEnabled}
           onClick={() => onChangeAutostart(!autostartEnabled)}
-          className="w-12 h-7 rounded-full p-1 cursor-pointer shrink-0 relative"
           style={{
+            width: "48px",
+            minHeight: "32px",
+            padding: "var(--space-1)",
+            border: 0,
+            borderRadius: "var(--radius-chip)",
+            display: "inline-flex",
+            alignItems: "center",
+            cursor: "pointer",
+            flexShrink: 0,
             backgroundColor: autostartEnabled
               ? "var(--sanim-accent)"
               : "var(--sanim-surface-hover)",
           }}
         >
           <span
-            className="block w-5 h-5 rounded-full bg-white shadow-sm"
             style={{
-              transform: autostartEnabled ? "translateX(20px)" : "translateX(0)",
-              transition: "transform 160ms cubic-bezier(0.22, 1, 0.36, 1)",
+              width: "24px",
+              height: "24px",
+              borderRadius: "var(--radius-chip)",
+              backgroundColor: "#ffffff",
+              transform: autostartEnabled ? "translateX(16px)" : "translateX(0)",
+              transition: "transform 150ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
           />
         </button>

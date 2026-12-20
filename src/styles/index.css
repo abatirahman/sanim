@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  /* Theme colors (preserved) */
   --sanim-accent: #3b82f6;
   --sanim-accent-shade: rgb(37, 99, 235);
   --sanim-accent-fg: #ffffff;
@@ -8,13 +9,49 @@
   --sanim-panel-bg: rgba(20, 23, 32, 0.96);
   --sanim-panel-solid-bg: rgb(20, 23, 32);
   --sanim-panel-fg: #f8fafc;
-  --sanim-panel-muted: rgba(248, 250, 252, 0.70);
+  --sanim-panel-muted: rgba(248, 250, 252, 0.7);
   --sanim-panel-subtle: rgba(248, 250, 252, 0.48);
-  --sanim-panel-border: rgba(255, 255, 255, 0.10);
+  --sanim-panel-border: rgba(255, 255, 255, 0.1);
   --sanim-surface: rgba(255, 255, 255, 0.065);
   --sanim-surface-hover: rgba(255, 255, 255, 0.11);
-  --sanim-dock-bg: rgba(0, 0, 0, 0.20);
+  --sanim-dock-bg: rgba(0, 0, 0, 0.2);
   --sanim-bubble-size: 52px;
+
+  /* Spacing scale: 4 / 8 / 12 / 16 / 20 / 24 px */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Panel dimensions */
+  --panel-width: 360px;
+  --panel-min-width: 340px;
+  --panel-max-width: 400px;
+  --panel-padding: var(--space-4);
+  --section-gap: var(--space-4);
+
+  /* Radii */
+  --radius-panel: 20px;
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-inner: 8px;
+  --radius-chip: 999px;
+
+  /* Control heights */
+  --control-sm: 36px;
+  --control-tab: 40px;
+  --control-lg: 44px;
+
+  /* Typography scale */
+  --font-label-size: 12px;
+  --font-label-line: 16px;
+  --font-body-size: 14px;
+  --font-body-line: 20px;
+  --font-title-size: 16px;
+  --font-title-line: 20px;
+  --font-timer-size: 56px;
 }
 
 *,
@@ -41,6 +78,8 @@ body,
     "Segoe UI",
     Roboto,
     sans-serif;
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -50,7 +89,496 @@ input {
   -webkit-user-select: text;
 }
 
-/* Deterministic 5-State Mascot Bubble Button (GPU-composited transform & opacity ONLY) */
+/* Prevent flex and grid children from overflowing narrow viewports */
+.sanim-panel-surface * {
+  min-width: 0;
+}
+
+/* Thin custom scrollbar for panel scroll area */
+.sanim-scroll-area {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sanim-panel-border) transparent;
+}
+
+.sanim-scroll-area::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sanim-scroll-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sanim-scroll-area::-webkit-scrollbar-thumb {
+  background-color: var(--sanim-panel-border);
+  border-radius: var(--radius-chip);
+}
+
+/* =========================================================================
+   Panel Shell & Layout Primitives (CSS Grid / Flexbox, no backdrop-filter)
+   ========================================================================= */
+
+.sanim-panel-stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  background: transparent;
+}
+
+.sanim-panel-stage.align-bottom {
+  align-items: flex-end;
+}
+
+.sanim-panel-stage.align-top {
+  align-items: flex-start;
+}
+
+.sanim-panel-surface {
+  width: min(100%, var(--panel-width));
+  min-width: var(--panel-min-width);
+  max-width: var(--panel-max-width);
+  max-height: calc(100vh - 32px);
+  border-radius: var(--radius-panel);
+  background: var(--sanim-panel-bg);
+  color: var(--sanim-panel-fg);
+  border: 1px solid var(--sanim-panel-border);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  will-change: transform, opacity;
+}
+
+/* Directional pop-up (~150ms scale + fade, GPU transform & opacity ONLY) */
+.sanim-panel-surface.state-entering,
+.sanim-panel-surface.state-closed {
+  opacity: 0;
+  transform: scale(0.92) translateY(6px);
+}
+
+.sanim-panel-surface.state-open {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  transition-property: transform, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sanim-panel-surface.state-closing {
+  opacity: 0;
+  transform: scale(0.92) translateY(6px);
+  transition-property: transform, opacity;
+  transition-duration: 120ms;
+  transition-timing-function: ease-in;
+}
+
+/* Sticky top chrome: Header + Tabs */
+.sanim-sticky-chrome {
+  flex-shrink: 0;
+  padding: var(--panel-padding) var(--panel-padding) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--sanim-panel-border);
+}
+
+.sanim-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sanim-header-title {
+  font-size: var(--font-title-size);
+  line-height: var(--font-title-line);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.sanim-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.sanim-icon-btn {
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-control);
+  border: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sanim-screenshot-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* Equal-width 3-tab segmented control (40px high, 4px inner padding, 12px radius) */
+.sanim-tabs-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  min-height: var(--control-tab);
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--sanim-surface);
+}
+
+.sanim-tab-btn {
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-inner);
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Scrollable body with consistent 16px side/vertical padding & 16px section gap */
+.sanim-panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--panel-padding);
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap);
+}
+
+/* Full-panel solid sub-views (Settings, Add/Edit Shortcut, Onboarding) */
+.sanim-subview-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--panel-padding);
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap);
+  background: var(--sanim-panel-solid-bg);
+}
+
+/* Shared typography tokens */
+.sanim-label {
+  font-size: var(--font-label-size);
+  line-height: var(--font-label-line);
+  color: var(--sanim-panel-muted);
+}
+
+.sanim-card {
+  border-radius: var(--radius-card);
+  background: var(--sanim-surface);
+  padding: var(--space-4);
+}
+
+/* Mode Row (Focus/Break segmented control + Sound button, unified 36px height & 12px radius) */
+.sanim-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sanim-mode-segmented {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  min-height: var(--control-sm);
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--sanim-surface);
+}
+
+.sanim-mode-btn {
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-inner);
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sanim-control-btn-sm {
+  min-height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sanim-primary-btn {
+  min-height: var(--control-lg);
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-control);
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+/* Timer Card: centered digits (56px tabular-nums) -> 16px gap -> centered 44px controls */
+.sanim-timer-card {
+  border-radius: var(--radius-card);
+  background: var(--sanim-surface);
+  padding: var(--space-6) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.sanim-timer-digits {
+  font-size: var(--font-timer-size);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.sanim-timer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.sanim-timer-start {
+  min-height: var(--control-lg);
+  min-width: 140px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-control);
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.sanim-timer-reset {
+  width: var(--control-lg);
+  height: var(--control-lg);
+  border: 0;
+  border-radius: var(--radius-control);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Duration Settings: shared 2-row Grid [label 96px] [chips 1fr] [stepper auto] */
+.sanim-duration-grid {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+  row-gap: var(--space-2);
+  align-items: center;
+}
+
+.sanim-duration-label {
+  font-size: var(--font-label-size);
+  line-height: var(--font-label-line);
+  color: var(--sanim-panel-muted);
+  white-space: nowrap;
+}
+
+.sanim-chip-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.sanim-chip {
+  min-height: var(--control-sm);
+  min-width: 32px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-chip);
+  font-size: var(--font-label-size);
+  line-height: var(--font-label-line);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sanim-stepper {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-sm);
+  border-radius: var(--radius-control);
+  background: var(--sanim-surface);
+}
+
+.sanim-stepper-btn {
+  width: 32px;
+  height: var(--control-sm);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: var(--radius-control);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sanim-stepper-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sanim-stepper-value {
+  width: 48px;
+  text-align: center;
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* Narrow 340px–359px safety so zero horizontal scrollbar occurs down to 340px */
+@media (max-width: 359px) {
+  .sanim-duration-grid {
+    grid-template-columns: 88px minmax(0, 1fr) auto;
+    column-gap: var(--space-1);
+  }
+
+  .sanim-stepper-value {
+    width: 44px;
+  }
+}
+
+/* My Shortcuts Section (12px below previous section, auto-fill >= 76x76 tiles) */
+.sanim-shortcuts-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  margin-top: calc(var(--space-3) - var(--section-gap));
+  border-top: 1px solid var(--sanim-panel-border);
+}
+
+.sanim-shortcuts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sanim-ghost-btn {
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: transparent;
+  font-size: var(--font-label-size);
+  line-height: var(--font-label-line);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  cursor: pointer;
+}
+
+.sanim-ghost-btn:hover {
+  background: var(--sanim-surface);
+}
+
+.sanim-shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: var(--space-2);
+}
+
+.sanim-shortcut-tile {
+  min-width: 76px;
+  min-height: 76px;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--sanim-surface);
+  color: var(--sanim-panel-fg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  text-align: center;
+  cursor: pointer;
+}
+
+.sanim-shortcut-tile:hover {
+  background: var(--sanim-surface-hover);
+}
+
+.sanim-shortcut-icon {
+  font-size: 28px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sanim-shortcut-name {
+  font-size: var(--font-label-size);
+  line-height: var(--font-label-line);
+  color: var(--sanim-panel-muted);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+/* =========================================================================
+   Bubble Mascot & GPU-Only Micro-Interactions (Preserved)
+   ========================================================================= */
+
 .sanim-bubble-button {
   width: var(--sanim-bubble-size);
   height: var(--sanim-bubble-size);
@@ -109,7 +637,6 @@ input {
   opacity: 1;
 }
 
-/* Mascot SVG Eye & Icon GPU Transitions */
 .sanim-mascot-eye-track {
   will-change: transform;
   transition: transform 90ms ease-out;
@@ -139,7 +666,6 @@ input {
     transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Micro-press feedback (scale(0.98)) */
 .sanim-pressable {
   will-change: transform, opacity;
   transition:
@@ -151,67 +677,22 @@ input {
   transform: scale(0.98);
 }
 
-/* 200ms Left-to-Right Strikethrough Sweep on To-Do Check (GPU transform scaleX ONLY) */
 .sanim-todo-text {
   will-change: opacity;
   transition: opacity 200ms ease-out;
 }
 
-.sanim-todo-strike {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 52%;
-  height: 1.5px;
-  background-color: var(--sanim-panel-muted);
-  transform-origin: left center;
-  will-change: transform, opacity;
-  transform: scaleX(0);
-  opacity: 0;
-  transition:
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 200ms ease-out;
-  pointer-events: none;
-}
-
-.sanim-todo-strike.is-checked {
-  transform: scaleX(1);
-  opacity: 1;
-}
-
-/* Snippet Card Copy Accent Flash (GPU opacity ONLY) */
-.sanim-snippet-flash {
-  will-change: opacity;
-  opacity: 0;
-  transition: opacity 220ms ease-out;
-  pointer-events: none;
-}
-
-.sanim-snippet-flash.is-active {
-  opacity: 1;
-  transition: opacity 60ms ease-out;
-}
-
-/* 1.5s Floating Toast Pill (GPU transform & opacity ONLY) */
-.sanim-toast-pill {
+.sanim-toast-bar {
+  flex-shrink: 0;
+  padding: 0 var(--panel-padding) var(--space-3);
+  display: flex;
+  justify-content: center;
   will-change: transform, opacity;
   transition:
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 160ms ease-out;
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms ease-out;
 }
 
-.sanim-toast-pill.is-visible {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-}
-
-.sanim-toast-pill.is-hidden {
-  opacity: 0;
-  transform: translate3d(0, 8px, 0) scale(0.95);
-  pointer-events: none;
-}
-
-/* 120ms Subtle White Flash (opacity: 0.25) on Region Snip Release */
 .sanim-snip-flash {
   will-change: opacity;
   opacity: 0;
@@ -221,42 +702,6 @@ input {
 
 .sanim-snip-flash.is-flashing {
   opacity: 0.25;
-}
-
-/* Directional panel pop-up & close transitions (transform & opacity ONLY) */
-.sanim-panel-surface {
-  background: var(--sanim-panel-bg);
-  color: var(--sanim-panel-fg);
-  border: 1px solid var(--sanim-panel-border);
-  will-change: transform, opacity;
-}
-
-.sanim-panel-surface.state-entering,
-.sanim-panel-surface.state-closed {
-  opacity: 0;
-  transform: scale(0.92) translateY(6px);
-}
-
-.sanim-panel-surface.state-open {
-  opacity: 1;
-  transform: scale(1) translateY(0);
-  transition-property: transform, opacity;
-  transition-duration: 180ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.sanim-panel-surface.state-closing {
-  opacity: 0;
-  transform: scale(0.92) translateY(6px);
-  transition-property: transform, opacity;
-  transition-duration: 120ms;
-  transition-timing-function: ease-in;
-}
-
-/* Sliding tab indicator & content crossfade (GPU-only) */
-.sanim-tab-pill {
-  will-change: transform;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sanim-tab-fade {
@@ -277,33 +722,12 @@ input {
 
 /* Strict reduced-motion accessibility compliance */
 @media (prefers-reduced-motion: reduce) {
-  /* Catch-all so Tailwind `transition-*` utilities and inline-style transitions are covered too */
   *,
   *::before,
   *::after {
     transition-duration: 1ms !important;
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
-  }
-
-  .sanim-bubble-button,
-  .sanim-bubble-drag-shadow,
-  .sanim-mascot-eye-track,
-  .sanim-mascot-eyes-morph,
-  .sanim-mascot-close-morph,
-  .sanim-mascot-check-pop,
-  .sanim-pressable,
-  .sanim-todo-text,
-  .sanim-todo-strike,
-  .sanim-snippet-flash,
-  .sanim-toast-pill,
-  .sanim-snip-flash,
-  .sanim-panel-surface.state-open,
-  .sanim-panel-surface.state-closing,
-  .sanim-tab-pill,
-  .sanim-tab-fade {
-    transition-duration: 1ms !important;
-    animation-duration: 1ms !important;
   }
 
   .sanim-bubble-button.mascot-hover,

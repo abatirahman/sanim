@@ -9,8 +9,8 @@ pub const BUBBLE_WINDOW_LABEL: &str = "bubble_window";
 pub const PANEL_WINDOW_LABEL: &str = "panel_window";
 pub const SNIP_OVERLAY_WINDOW_LABEL: &str = "snip_overlay_window";
 
-pub const PANEL_DEFAULT_WIDTH_LOGICAL: f64 = 400.0;
-pub const PANEL_DEFAULT_HEIGHT_LOGICAL: f64 = 560.0;
+pub const PANEL_DEFAULT_WIDTH_LOGICAL: f64 = 360.0;
+pub const PANEL_DEFAULT_HEIGHT_LOGICAL: f64 = 600.0;
 
 const SNAP_THRESHOLD_LOGICAL_PX: f64 = 48.0;
 const SNAP_DURATION_MS: u64 = 140;
@@ -397,6 +397,65 @@ fn is_position_visible_on_any_monitor(
     monitors.iter().any(|m| monitor_to_rect(m).contains_point(cx, cy))
 }
 
+/// Asserts true Always-on-Top, skip-taskbar, and all-workspaces visibility on `bubble_window`
+/// without stealing keyboard focus (preventing KWin / XWayland focus-stealing prevention from
+/// lowering the floating bubble behind maximized browsers or apps).
+pub fn enforce_bubble_always_on_top(app: &AppHandle) {
+    let runtime = app.state::<WindowRuntimeState>();
+    if !runtime.is_sanim_visible.load(Ordering::Acquire) {
+        return;
+    }
+
+    let Some(bubble) = app.get_webview_window(BUBBLE_WINDOW_LABEL) else {
+        return;
+    };
+
+    let _ = bubble.set_always_on_top(true);
+    let _ = bubble.set_visible_on_all_workspaces(true);
+    let _ = bubble.set_skip_taskbar(true);
+
+    #[cfg(target_os = "linux")]
+    {
+        let bubble_for_gtk = bubble.clone();
+        let _ = bubble.run_on_main_thread(move || {
+            use gtk::prelude::GtkWindowExt;
+            if let Ok(gtk_win) = bubble_for_gtk.gtk_window() {
+                gtk_win.set_keep_above(true);
+                gtk_win.set_skip_taskbar_hint(true);
+                gtk_win.set_skip_pager_hint(true);
+                gtk_win.set_focus_on_map(false);
+                gtk_win.stick();
+            }
+        });
+    }
+}
+
+/// Asserts Always-on-Top and taskbar/pager hints on `panel_window` whenever shown or pinned,
+/// keeping a pinned panel reliably above active applications on Windows and Linux (GTK/KWin).
+pub fn enforce_panel_always_on_top(app: &AppHandle) {
+    let Some(panel) = app.get_webview_window(PANEL_WINDOW_LABEL) else {
+        return;
+    };
+
+    let _ = panel.set_always_on_top(true);
+    let _ = panel.set_visible_on_all_workspaces(true);
+    let _ = panel.set_skip_taskbar(true);
+
+    #[cfg(target_os = "linux")]
+    {
+        let panel_for_gtk = panel.clone();
+        let _ = panel.run_on_main_thread(move || {
+            use gtk::prelude::GtkWindowExt;
+            if let Ok(gtk_win) = panel_for_gtk.gtk_window() {
+                gtk_win.set_keep_above(true);
+                gtk_win.set_skip_taskbar_hint(true);
+                gtk_win.set_skip_pager_hint(true);
+                gtk_win.stick();
+            }
+        });
+    }
+}
+
 /// Restores persisted `(x, y)` bubble position on launch, or places the bubble in
 /// the primary monitor's bottom-right corner if first run or monitor was unplugged.
 pub fn initialize_windows_on_startup(app: &AppHandle) {
@@ -405,6 +464,9 @@ pub fn initialize_windows_on_startup(app: &AppHandle) {
     };
     let runtime = app.state::<WindowRuntimeState>();
     let store = app.state::<StateStore>();
+
+    enforce_bubble_always_on_top(app);
+    enforce_panel_always_on_top(app);
 
     if runtime.is_wayland_native {
         return;
@@ -418,6 +480,7 @@ pub fn initialize_windows_on_startup(app: &AppHandle) {
     if let (Some(saved_x), Some(saved_y)) = (persisted.bubble_x, persisted.bubble_y) {
         if is_position_visible_on_any_monitor(app, saved_x, saved_y, bw, bh) {
             let _ = bubble.set_position(PhysicalPosition::new(saved_x, saved_y));
+            enforce_bubble_always_on_top(app);
             return;
         }
     }
@@ -434,11 +497,12 @@ pub fn reset_bubble_to_primary_default(app: &AppHandle) -> Result<(), String> {
         .get_webview_window(BUBBLE_WINDOW_LABEL)
         .ok_or_else(|| "bubble_window not found".to_string())?;
 
-    let _ = bubble.show();
     runtime.is_sanim_visible.store(true, Ordering::Release);
+    let _ = bubble.show();
+    enforce_bubble_always_on_top(app);
 
     if runtime.is_wayland_native {
-        let _ = bubble.set_focus();
+        let _ = app.emit("sanim://visibility-changed", VisibilityPayload { visible: true });
         return Ok(());
     }
 
@@ -465,6 +529,7 @@ pub fn reset_bubble_to_primary_default(app: &AppHandle) -> Result<(), String> {
         let _ = store.save_bubble_position(target_x, target_y);
     }
 
+    enforce_bubble_always_on_top(app);
     let _ = app.emit("sanim://visibility-changed", VisibilityPayload { visible: true });
     Ok(())
 }
@@ -495,8 +560,8 @@ pub fn toggle_sanim_visibility(app: &AppHandle) {
         runtime.is_sanim_visible.store(true, Ordering::Release);
         if let Some(bubble) = app.get_webview_window(BUBBLE_WINDOW_LABEL) {
             let _ = bubble.show();
-            let _ = bubble.set_focus();
         }
+        enforce_bubble_always_on_top(app);
         let _ = app.emit("sanim://visibility-changed", VisibilityPayload { visible: true });
     }
 }
@@ -573,6 +638,8 @@ pub fn open_panel(app: &AppHandle) -> Result<PanelOpenPayload, String> {
     );
 
     let _ = panel.show();
+    enforce_panel_always_on_top(app);
+    enforce_bubble_always_on_top(app);
     let _ = panel.set_focus();
 
     Ok(payload)
@@ -606,6 +673,7 @@ pub fn request_close_panel(app: &AppHandle) {
             is_wayland: runtime.is_wayland_native,
         },
     );
+    enforce_bubble_always_on_top(app);
 
     let app_clone = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -617,6 +685,7 @@ pub fn request_close_panel(app: &AppHandle) {
             if let Some(panel) = app_clone.get_webview_window(PANEL_WINDOW_LABEL) {
                 let _ = panel.hide();
             }
+            enforce_bubble_always_on_top(&app_clone);
         }
     });
 }
@@ -739,7 +808,8 @@ pub fn end_bubble_pointer(app: AppHandle, did_drag: bool) {
         return;
     }
 
-    // Drag finished (> 5px): evaluate Magnetic Edge Snap (48px threshold, 140ms ease-out cubic).
+    // Drag finished (> 5px): re-assert floating z-order and evaluate Magnetic Edge Snap.
+    enforce_bubble_always_on_top(&app);
     if runtime.is_wayland_native {
         return;
     }
@@ -837,6 +907,7 @@ pub fn confirm_hide_panel(app: AppHandle) {
         if let Some(panel) = app.get_webview_window(PANEL_WINDOW_LABEL) {
             let _ = panel.hide();
         }
+        enforce_bubble_always_on_top(&app);
     }
 }
 
@@ -844,6 +915,10 @@ pub fn confirm_hide_panel(app: AppHandle) {
 pub fn set_panel_pinned(app: AppHandle, pinned: bool) -> Result<bool, String> {
     let runtime = app.state::<WindowRuntimeState>();
     runtime.is_panel_pinned.store(pinned, Ordering::Release);
+    if pinned && runtime.is_panel_open.load(Ordering::Acquire) {
+        enforce_panel_always_on_top(&app);
+    }
+    enforce_bubble_always_on_top(&app);
     let store = app.state::<StateStore>();
     let _ = store.save_panel_pinned(pinned);
     Ok(pinned)
@@ -938,18 +1013,18 @@ mod tests {
             height: 1080,
         };
 
-        // Bubble in bottom-right of secondary monitor (panel is 400x560)
+        // Bubble in bottom-right of secondary monitor (panel is 360x600)
         let br_bubble = RectI32 {
             x: -80,
             y: 980,
             width: 68,
             height: 68,
         };
-        let placement_br = compute_panel_placement(br_bubble, 400, 560, secondary_mon, 1.0);
+        let placement_br = compute_panel_placement(br_bubble, 360, 600, secondary_mon, 1.0);
         assert_eq!(placement_br.origin, PanelOrigin::BottomRight);
         assert!(placement_br.x >= secondary_mon.x + 12);
-        assert!(placement_br.x + 400 <= secondary_mon.x + secondary_mon.width - 12);
-        assert!(placement_br.y + 560 <= secondary_mon.y + secondary_mon.height - 48);
+        assert!(placement_br.x + 360 <= secondary_mon.x + secondary_mon.width - 12);
+        assert!(placement_br.y + 600 <= secondary_mon.y + secondary_mon.height - 48);
 
         // Bubble in top-left of secondary monitor
         let tl_bubble = RectI32 {
@@ -958,11 +1033,11 @@ mod tests {
             width: 68,
             height: 68,
         };
-        let placement_tl = compute_panel_placement(tl_bubble, 400, 560, secondary_mon, 1.0);
+        let placement_tl = compute_panel_placement(tl_bubble, 360, 600, secondary_mon, 1.0);
         assert_eq!(placement_tl.origin, PanelOrigin::TopLeft);
         assert!(placement_tl.x >= secondary_mon.x + 12);
-        assert!(placement_tl.x + 400 <= secondary_mon.x + secondary_mon.width - 12);
+        assert!(placement_tl.x + 360 <= secondary_mon.x + secondary_mon.width - 12);
         assert!(placement_tl.y >= secondary_mon.y + 12);
-        assert!(placement_tl.y + 560 <= secondary_mon.y + secondary_mon.height - 48);
+        assert!(placement_tl.y + 600 <= secondary_mon.y + secondary_mon.height - 48);
     }
 }
