@@ -4,7 +4,8 @@ A lightweight, **100% local** floating personal assistant for **Windows** and **
 
 Sanim stays quietly at the edge of your screen as a small floating mascot bubble. Click it anytime to open a clean, comfortable panel with **Notes & To-Do**, **Quick Text**, a **Focus Timer**, **1-Click Screenshots to Clipboard**, and **My Shortcuts**—with zero AI overhead, zero accounts, and zero cloud tracking.
 
-[docs/preview.jpeg]
+<img width="2688" height="1512" alt="preview" src="https://github.com/user-attachments/assets/0baaaa93-14ba-4e92-855b-574e7e50c8ff" />
+
 
 ## Features
 
