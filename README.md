@@ -1,168 +1,117 @@
+<div align="center">
+
 # Sanim
 
-A lightweight, **100% local** floating personal assistant for **Windows** and **Linux**.
+**A lightweight, 100% local floating personal assistant for Windows and Linux — Notes & To-Do, Quick Text, Focus Timer, 1-Click Screenshots to Clipboard, and Shortcuts with zero AI, zero accounts, and zero telemetry.**
 
-Sanim stays quietly at the edge of your screen as a small floating mascot bubble. Click it anytime to open a clean, comfortable panel with **Notes & To-Do**, **Quick Text**, a **Focus Timer**, **1-Click Screenshots to Clipboard**, and **My Shortcuts**—with zero AI overhead, zero accounts, and zero cloud tracking.
+<p>
+  <a href="https://github.com/abatirahman/sanim/releases/latest"><img src="https://img.shields.io/github/v/release/abatirahman/sanim?style=flat-square&color=3b82f6" alt="Latest Release" /></a>
+  <a href="https://github.com/abatirahman/sanim/releases/latest"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-1e293b?style=flat-square" alt="Platform" /></a>
+  <a href="https://tauri.app/"><img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20Tauri%20v2-f97316?style=flat-square" alt="Built with Rust & Tauri v2" /></a>
+  <a href="#data-transparency--privacy"><img src="https://img.shields.io/badge/privacy-100%25%20Offline%20%7C%20Zero%20Telemetry-10b981?style=flat-square" alt="100% Offline" /></a>
+</p>
 
-<img width="2688" height="1512" alt="preview" src="https://github.com/user-attachments/assets/0baaaa93-14ba-4e92-855b-574e7e50c8ff" />
+<p>
+  <a href="https://github.com/abatirahman/sanim/releases/latest">Download Latest Release</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#data-transparency--privacy">Data Transparency &amp; Privacy</a> ·
+  <a href="#build-from-source">Build from Source</a> ·
+  <a href="https://github.com/abatirahman/sanim/issues">Report a Bug</a>
+</p>
 
+<br />
+
+<img width="2688" height="1512" alt="sanim" src="https://github.com/user-attachments/assets/f9e7e468-34dd-472a-98e1-c55789ea9e37" />
+
+
+</div>
+
+---
+
+## Why Sanim?
+
+Everyday desktop productivity shouldn't require five separate apps, heavy Electron RAM usage, or signing into a cloud account just to jot down a note or take a screenshot.
+
+**Sanim** stays quietly at the edge of your screen as a tiny floating mascot bubble (~2.4 MB installer on Windows, ~5.5 MB on Linux) engineered in **Rust + Tauri v2**:
+
+- **Zero Cloud, Zero Accounts, Zero AI:** Runs 100% locally on your machine with instant startup and minimal memory footprint.
+- **Always Within Reach:** One click on the floating bubble opens a clean, comfortable workspace; click again and it stays completely out of your way.
+- **Built for Everyday Clarity:** Large, readable controls and plain everyday labels available in **English** and **Bahasa Indonesia** (including live system tray and notification localization), with Dark, Light, and Custom accent themes.
+
+---
 
 ## Features
 
-- **Floating Mascot Bubble:** Stays on top of other windows across Windows and Linux, snaps cleanly to the left or right screen edge, dims gently when idle, and remembers its last position.
-- **Notes & To-Do:** A quick autosaving scratchpad paired with a simple daily task checklist.
-- **Quick Text (Snippets):** Save frequently used replies, templates, addresses, or commands and copy them to your clipboard in one click.
-- **Focus Timer (Pomodoro):** Quiet background countdown timer with customizable Focus/Break durations, quick presets (`15m`/`25m`/`45m` Focus, `5m`/`10m`/`15m` Break), native OS notifications, and an optional offline chime.
-- **Zero-Disk Screenshots:** Capture the **Full Screen** or a **Selected Area** and copy the image straight to your clipboard (`Ctrl+V`)—no clutter left behind in your folders.
-- **My Shortcuts:** Pin your everyday tools inside Sanim—including 1-click built-in presets (Calculator, Camera, File Manager), websites (e.g., WhatsApp Web), or local apps and folders.
-- **Accessible & Customizable:** Clean `360×600` layout with comfortable typography, **Dark / Light / Custom Themes** (with automatic readable contrast), optional **Start on Boot**, and built-in **English** and **Bahasa Indonesia** support.
+- **Floating Mascot Bubble:** Stays neatly on top of other windows across Windows and Linux, snaps cleanly to screen edges, and opens your productivity panel in one click.
+- **Notes & To-Do:** Jot down quick notes, phone numbers, or daily checklists that save automatically to local disk.
+- **Quick Text (Snippets):** Save frequently typed phrases, email replies, or templates and copy them to your clipboard with a single click.
+- **Focus Timer (Pomodoro):** Rust-backed Focus & Break timer with quick preset pills, `−`/`+` steppers, optional sound alert, and native OS notifications.
+- **1-Click Screenshot to Clipboard:** Capture **Full Screen** or **Select Area** directly to your system clipboard (`xcap` + `arboard`)—ready to paste anywhere without cluttering your drive with stray image files.
+- **My Shortcuts:** Pin your most-used local applications, folders, or websites for instant one-click launching.
+- **Launch at Startup & System Tray:** Optional OS autostart and quiet system tray controls so Sanim is always ready when you boot up.
+
+---
+
+## Data Transparency & Privacy
+
+Sanim is built around strict local-first transparency so you always know what stays on your computer.
+
+### What Sanim NEVER Does
+- **No Network Calls:** Sanim does not connect to the internet, check external analytics endpoints, or sync your notes to any server.
+- **No Tracking or Telemetry:** Zero usage tracking, zero crash reporters, zero accounts.
+- **No Hidden Screenshot Dumps:** Screenshots are copied straight to your OS clipboard in memory and are never silently saved to disk or uploaded.
+
+### Exact Local Files Stored by Sanim
+| Location / File | Contents |
+| :--- | :--- |
+| App config directory → `state.json` | Your local notes, to-do checklist items, Quick Text snippets, pinned shortcuts, timer presets, and UI preferences (language, theme, accent color). |
+| OS Autostart entry *(only if enabled)* | Standard Windows Startup / Linux `~/.config/autostart/sanim.desktop` entry to launch Sanim at login. |
+
+### Verifiable Open-Source Builds
+- Every release installer is compiled directly from public source via [GitHub Actions](.github/workflows/release.yml) with SHA-256 checksums published alongside every release asset.
+
+---
 
 ## Download & Install
 
-Download the latest installer from the **[Releases page](https://github.com/abatirahman/sanim/releases/latest)**:
+Grab the latest pre-built installer from the [**Releases Page**](https://github.com/abatirahman/sanim/releases/latest):
 
-### Windows 10 / 11
-- Download `Sanim_0.1.0_x64-setup.exe` (recommended) or `Sanim_0.1.0_x64_en-US.msi` and run it.
-- *Unsigned build notice:* Because this is an independent open-source build without a paid code-signing certificate, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway** to install.
+| Platform | Installer | Size | Notes |
+| :--- | :--- | :---: | :--- |
+| **Windows (x64)** | `Sanim_0.1.0_x64-setup.exe` | ~2.43 MB | Recommended standard Windows installer |
+| **Windows (x64)** | `Sanim_0.1.0_x64_en-US.msi` | ~3.58 MB | Enterprise / MSI installer |
+| **Debian / Ubuntu / Kali** | `Sanim_0.1.0_amd64.deb` | ~5.51 MB | Install with `sudo apt install ./Sanim_0.1.0_amd64.deb` |
+| **Fedora / RHEL** | `Sanim-0.1.0-1.x86_64.rpm` | ~5.51 MB | Install with `sudo dnf install ./Sanim-0.1.0-1.x86_64.rpm` |
+| **Universal Linux** | `Sanim_0.1.0_amd64.AppImage` | ~85.8 MB | `chmod +x Sanim_0.1.0_amd64.AppImage && ./Sanim_0.1.0_amd64.AppImage` |
 
-### Linux
-- **Ubuntu / Debian / Mint / Kali (`.deb`):**
-  ```bash
-  sudo apt install ./Sanim_0.1.0_amd64.deb
-  ```
-- **Fedora / RHEL / openSUSE (`.rpm`):**
-  ```bash
-  sudo dnf install ./Sanim-0.1.0-1.x86_64.rpm
-  ```
-- **Portable `.AppImage`:**
-  ```bash
-  chmod +x Sanim_0.1.0_amd64.AppImage
-  ./Sanim_0.1.0_amd64.AppImage
-  ```
+---
 
-## Privacy & Local Storage
+## Build from Source
 
-Sanim works **100% offline** with zero telemetry and zero external API calls. All notes, tasks, snippets, shortcuts, and preferences are written atomically (`tmp → fsync → rename`) to a single local `state.json` file:
+### Prerequisites
+- [Node.js](https://nodejs.org/) (v20+)
+- [Rust](https://rustup.rs/) (stable toolchain)
+- [Tauri v2 system prerequisites](https://v2.tauri.app/start/prerequisites/)
 
-- **Windows:** `%APPDATA%\com.sanim.desktop\state.json`
-- **Linux:** `~/.config/com.sanim.desktop/state.json`
-
-## Architecture & Tech Stack
-
-- **Backend:** Rust + [Tauri v2](https://v2.tauri.app/) (`xcap`, `arboard`, `tokio`)
-- **Frontend:** React, TypeScript, Tailwind CSS v4 (strict CSS design tokens, GPU-only `transform`/`opacity` motion, `prefers-reduced-motion` support)
-- **3-Window Model:** Persistent `bubble_window` (`68×68`), viewport-clamped `panel_window` (`360×600`, `max-height: calc(100vh - 32px)`), and an on-demand `snip_overlay_window` for DPI-accurate region captures.
-
-<details>
-<summary><strong>Project Structure</strong></summary>
-
-```text
-src/
-  main.tsx                    # Multi-window router (bubble | panel | snip_overlay)
-  styles/index.css            # Design tokens, GPU-only motion & reduced-motion rules
-  types/sanim.ts              # Shared TypeScript contracts
-  lib/
-    i18n.ts                   # English (en) & Bahasa Indonesia (id) dictionaries
-    theme.ts                  # Dark/Light/Custom theme tokens & automatic contrast
-    tauri.ts                  # Typed Tauri v2 IPC commands & event subscriptions
-    chime.ts                  # Offline Web Audio harmonic chime synthesizer
-  windows/
-    BubbleWindow.tsx          # Drag-vs-click, RAF drag sync, 5-state SVG mascot
-    PanelWindow.tsx           # 360×600 panel shell, Screenshot row, sub-views
-    SnipOverlayWindow.tsx     # Fullscreen crosshair overlay & live W×H badge
-  components/
-    MascotSvg.tsx             # Inline SVG squircle mascot
-    OnboardingView.tsx        # 1-step welcome (Language, Appearance, Start on Boot)
-    SettingsView.tsx          # Solid full-panel Settings view
-    NotesTodoTab.tsx          # Debounced notes & To-Do checklist
-    SnippetsTab.tsx           # 1-click Quick Text cards
-    PomodoroTab.tsx           # Focus Timer with presets & −/+ steppers
-    ShortcutsDock.tsx         # Responsive shortcuts grid & solid editor view
-    ToastPill.tsx             # Floating confirmation toast
-src-tauri/
-  tauri.conf.json             # Window definitions & bundle configuration
-  capabilities/default.json   # Tauri v2 window permissions
-  src/
-    lib.rs                    # App setup, focus/z-order handlers, IPC registry
-    windows.rs                # Always-on-top (GTK/Win32), edge snap, clamping
-    storage.rs                # Crash-safe atomic state.json manager
-    i18n.rs                   # Localized tray & notification strings
-    tray.rs                   # System tray (Show/Hide, Reset Bubble Position, Quit)
-    pomodoro.rs               # Background Rust countdown & OS notifications
-    screenshot.rs             # Zero-disk xcap capture & DPI-accurate RGBA cropping
-    shortcuts.rs              # Cross-platform Built-in, URL, and App/Folder launcher
-    clipboard.rs              # Persistent arboard clipboard manager
-.github/workflows/release.yml # Windows & Ubuntu release CI via tauri-apps/tauri-action
-```
-
-</details>
-
-## Building from Source
-
-### Linux (Debian / Ubuntu / Kali)
-
-1. **Install system dependencies:**
-   ```bash
-   sudo apt update && sudo apt install -y \
-     build-essential curl wget file pkg-config patchelf \
-     libssl-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
-     libayatana-appindicator3-dev librsvg2-dev libxdo-dev \
-     clang libclang-dev libpipewire-0.3-dev libgbm-dev libdrm-dev \
-     libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev \
-     libxcb-xfixes0-dev libxcb-shape0-dev \
-     libdbus-1-dev libwayland-dev libegl1-mesa-dev
-   ```
-2. **Install Rust & Node.js (v20+, v22 recommended):**
-   ```bash
-   curl --proto '=https' --tlsv1.2 -sSf [https://sh.rustup.rs](https://sh.rustup.rs) | sh
-   source "$HOME/.cargo/env"
-   ```
-3. **Run or build:**
-   ```bash
-   npm install
-   npm run tauri dev          # Development mode
-   npm run tauri build        # Outputs .deb, .rpm, and .AppImage in src-tauri/target/release/bundle/
-   ```
-
-> **Linux Wayland Note (KDE Plasma / GNOME):** Native Wayland prevents applications from setting global `(x, y)` coordinates. Sanim falls back safely to compositor-managed dragging on native Wayland. For full **Magnetic Edge Snap**, saved position restoration, and adjacent panel placement, run via XWayland:
-> ```bash
-> GDK_BACKEND=x11 npm run tauri dev
-> ```
-
-### Windows 10 / 11
-
-1. **Prerequisites:** [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) (*Desktop development with C++*), WebView2 Runtime (built into Windows 10/11), [Rust](https://rustup.rs/), and [Node.js 20+](https://nodejs.org/).
-2. **Build installers (PowerShell):**
-   ```powershell
-   npm install
-   npm run tauri build
-   ```
-   Outputs `.exe` (`bundle\nsis\`), `.msi` (`bundle\msi\`), and standalone `sanim.exe` inside `src-tauri\target\release\`.
-
-## Verification & Automated Releases
-
-Run static checks and unit tests locally:
-
+### Commands
 ```bash
-npm run build                      # TypeScript check + Vite production bundle
-cd src-tauri && cargo check        # Rust compilation check
-cd src-tauri && cargo test         # Rust backend unit tests
+git clone [https://github.com/abatirahman/sanim.git](https://github.com/abatirahman/sanim.git)
+cd sanim
+npm install
+
+# Run in development mode
+npm run tauri dev
+
+# Build production bundle
+npm run tauri build
 ```
 
-Pushing a semantic version tag automatically runs `cargo test` and builds Windows and Linux installers into a draft GitHub Release via `.github/workflows/release.yml`:
+---
 
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
+## Feedback & Bug Reports
 
-## Feedback, Bugs & Feature Ideas
-
-Found a bug or have an idea to make Sanim better? Share it anytime via **[GitHub Issues](https://github.com/abatirahman/sanim/issues)**:
-
-- **Report a bug:** [Open a bug report](https://github.com/abatirahman/sanim/issues/new?labels=bug&title=%5BBug%5D+) *(include your OS, e.g. Windows 11 or Ubuntu 24.04, and steps to reproduce)*.
-- **Suggest a feature:** [Request a feature](https://github.com/abatirahman/sanim/issues/new?labels=enhancement&title=%5BFeature%5D+) *(describe the workflow it would help with)*.
+Found a bug or have an idea for a new shortcut or tool? Open an issue on [**GitHub Issues**](https://github.com/abatirahman/sanim/issues) — every piece of feedback helps improve Sanim.
 
 ## License
 
-MIT
+Released under the **MIT License**.
