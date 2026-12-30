@@ -54,20 +54,7 @@ export const MascotSvg: React.FC<MascotSvgProps> = ({
       className="relative w-full h-full overflow-visible"
       aria-hidden="true"
     >
-      <defs>
-        <linearGradient
-          id="sanimBodyGrad"
-          x1="0%"
-          y1="0%"
-          x2="100%"
-          y2="100%"
-        >
-          <stop offset="0%" stopColor="var(--sanim-accent)" />
-          <stop offset="100%" stopColor="var(--sanim-accent-shade)" />
-        </linearGradient>
-      </defs>
-
-      {/* Squircle body using user's accent color */}
+      {/* Always near-black (#0B0B0F) body with 0.40 white rim for >= 3.66:1 contrast on pure black */}
       <rect
         x="2"
         y="2"
@@ -75,12 +62,18 @@ export const MascotSvg: React.FC<MascotSvgProps> = ({
         height="52"
         rx="18"
         ry="18"
-        fill="url(#sanimBodyGrad)"
-        stroke="rgba(255, 255, 255, 0.24)"
-        strokeWidth="1.25"
+        fill="#0B0B0F"
+        stroke="rgba(255, 255, 255, 0.40)"
+        strokeWidth="1.35"
       />
 
-      {/* Minimalist dot eyes: IDLE blink, HOVER ±2.5px tracking, DRAG focus */}
+      {/* Subtle wet specular streak */}
+      <path
+        fill="rgba(255, 255, 255, 0.22)"
+        d="M 10.8 15.2 C 12.6 10.2, 17.6 8.0, 23.6 8.5 C 23.1 10.2, 18.2 10.4, 14.8 13.0 C 12.8 14.5, 11.4 16.2, 10.8 15.2 Z"
+      />
+
+      {/* Minimalist white dot eyes: IDLE blink, HOVER ±2.5px tracking, DRAG focus */}
       <g
         className="sanim-mascot-eye-track"
         style={{
@@ -94,12 +87,12 @@ export const MascotSvg: React.FC<MascotSvgProps> = ({
             transform: eyeTransform,
           }}
         >
-          <circle cx="20.5" cy="27" r="3.2" fill="var(--sanim-accent-fg)" />
-          <circle cx="35.5" cy="27" r="3.2" fill="var(--sanim-accent-fg)" />
+          <circle cx="20.5" cy="27" r="3.2" fill="#FFFFFF" />
+          <circle cx="35.5" cy="27" r="3.2" fill="#FFFFFF" />
         </g>
       </g>
 
-      {/* OPEN state: smooth morph/crossfade into clean close (×) icon */}
+      {/* OPEN state: smooth morph/crossfade into clean white close (×) icon */}
       <g
         className="sanim-mascot-close-morph"
         style={{
@@ -108,7 +101,7 @@ export const MascotSvg: React.FC<MascotSvgProps> = ({
             ? "scale(1) rotate(0deg)"
             : "scale(0.58) rotate(-35deg)",
         }}
-        stroke="var(--sanim-accent-fg)"
+        stroke="#FFFFFF"
         strokeWidth="2.6"
         strokeLinecap="round"
       >
@@ -116,7 +109,7 @@ export const MascotSvg: React.FC<MascotSvgProps> = ({
         <line x1="34" y1="22" x2="22" y2="34" />
       </g>
 
-      {/* SUCCESS state: 900ms spring-pop checkmark (✓) */}
+      {/* SUCCESS state: 900ms spring-pop white checkmark (✓) */}
       <g
         className="sanim-mascot-check-pop"
         style={{
@@ -124,7 +117,7 @@ export const MascotSvg: React.FC<MascotSvgProps> = ({
           transform: showSuccess ? "scale(1)" : "scale(0.35)",
         }}
         fill="none"
-        stroke="var(--sanim-accent-fg)"
+        stroke="#FFFFFF"
         strokeWidth="2.9"
         strokeLinecap="round"
         strokeLinejoin="round"

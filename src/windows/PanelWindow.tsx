@@ -61,9 +61,11 @@ export const PanelWindow: React.FC = () => {
   const closeFallbackTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const languageRef = useRef<Language>("en");
+  const isPanelActiveRef = useRef(false);
 
   const language: Language = appState?.language ?? "en";
   languageRef.current = language;
+  isPanelActiveRef.current = phase === "entering" || phase === "open";
   const copy = getCopy(language);
 
   const showToast = useCallback((msg: string) => {
@@ -140,7 +142,9 @@ export const PanelWindow: React.FC = () => {
     }).then((fn) => unlisteners.push(fn));
 
     onToast((payload) => {
-      if (!mounted) return;
+      // SAFEGUARD #2: Ignore toasts when detached `panel_window` is hidden/closed
+      // so `TopIslandWorkspace` in `BubbleWindow` handles toasts without duplication.
+      if (!mounted || !isPanelActiveRef.current) return;
       const activeCopy = getCopy(languageRef.current);
       showToast(translateToastKey(payload.key, activeCopy));
     }).then((fn) => unlisteners.push(fn));

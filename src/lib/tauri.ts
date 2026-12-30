@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { DEFAULT_THEME } from "./theme";
 import type {
+  BubbleDragStatus,
   BubbleStatePayload,
   FrozenFramePayload,
   Language,
@@ -33,6 +34,7 @@ const FALLBACK_DEV_STATE: PersistedState = {
     bubble_x: null,
     bubble_y: null,
     panel_pinned: false,
+    top_attached: false,
   },
   theme: DEFAULT_THEME,
   language: "en",
@@ -391,7 +393,17 @@ export async function cancelRegionSnip(): Promise<void> {
 
 export async function getBubbleShellState(): Promise<BubbleStatePayload> {
   if (!isTauriRuntime()) {
-    return { isOpen: false, isWayland: false };
+    return {
+      isOpen: false,
+      isPinned: false,
+      isWayland: false,
+      isTopAttached: false,
+      isIslandOpen: false,
+      isIslandCollapsing: false,
+      compactOffsetX: 0,
+      isRetracting: false,
+      justAttached: false,
+    };
   }
   return invoke<BubbleStatePayload>("get_bubble_shell_state");
 }
@@ -408,17 +420,26 @@ export async function getPanelShellState(): Promise<PanelShellSnapshot> {
   return invoke<PanelShellSnapshot>("get_panel_shell_state");
 }
 
-export async function beginBubblePointer(): Promise<void> {
+export async function beginBubblePointer(
+  reducedMotion = false
+): Promise<void> {
   if (!isTauriRuntime()) return;
-  await invoke("begin_bubble_pointer");
+  await invoke("begin_bubble_pointer", { reducedMotion });
 }
 
 export async function updateBubbleDrag(
   deltaX: number,
   deltaY: number
-): Promise<void> {
-  if (!isTauriRuntime()) return;
-  await invoke("update_bubble_drag", { deltaX, deltaY });
+): Promise<BubbleDragStatus> {
+  if (!isTauriRuntime()) {
+    return {
+      isTopAttached: false,
+      isRetracting: false,
+      stretchPullPx: 0,
+      stretchLeanPx: 0,
+    };
+  }
+  return invoke<BubbleDragStatus>("update_bubble_drag", { deltaX, deltaY });
 }
 
 export async function startWaylandBubbleDrag(): Promise<void> {
@@ -439,6 +460,16 @@ export async function closePanel(): Promise<void> {
 export async function confirmHidePanel(): Promise<void> {
   if (!isTauriRuntime()) return;
   await invoke("confirm_hide_panel");
+}
+
+export async function confirmCollapseTopIsland(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("confirm_collapse_top_island");
+}
+
+export async function setDialogGuard(active: boolean): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("set_dialog_guard", { active });
 }
 
 export async function setPanelPinned(pinned: boolean): Promise<boolean> {

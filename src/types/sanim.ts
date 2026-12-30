@@ -18,6 +18,7 @@ export interface PersistedWindowState {
   bubble_x: number | null;
   bubble_y: number | null;
   panel_pinned: boolean;
+  top_attached: boolean;
 }
 
 export interface ThemeState {
@@ -91,7 +92,21 @@ export interface PanelOpenPayload {
 
 export interface BubbleStatePayload {
   isOpen: boolean;
+  isPinned: boolean;
   isWayland: boolean;
+  isTopAttached: boolean;
+  isIslandOpen: boolean;
+  isIslandCollapsing: boolean;
+  compactOffsetX: number;
+  isRetracting: boolean;
+  justAttached: boolean;
+}
+
+export interface BubbleDragStatus {
+  isTopAttached: boolean;
+  isRetracting: boolean;
+  stretchPullPx: number;
+  stretchLeanPx: number;
 }
 
 export interface VisibilityPayload {

@@ -26,12 +26,12 @@ use storage::{
 use tauri::{Emitter, Manager, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 use windows::{
-    begin_bubble_pointer, close_panel, close_panel_due_to_blur, confirm_hide_panel,
-    end_bubble_pointer, enforce_bubble_always_on_top, enforce_panel_always_on_top,
-    get_bubble_shell_state, get_panel_shell_state, initialize_windows_on_startup,
-    request_close_panel, set_dialog_guard, set_panel_pinned, start_wayland_bubble_drag,
-    toggle_panel, update_bubble_drag, VisibilityPayload, WindowRuntimeState, BUBBLE_WINDOW_LABEL,
-    PANEL_WINDOW_LABEL, SNIP_OVERLAY_WINDOW_LABEL,
+    begin_bubble_pointer, close_panel, close_panel_due_to_blur, confirm_collapse_top_island,
+    confirm_hide_panel, end_bubble_pointer, enforce_bubble_always_on_top,
+    enforce_panel_always_on_top, get_bubble_shell_state, get_panel_shell_state,
+    initialize_windows_on_startup, request_close_panel, set_dialog_guard, set_panel_pinned,
+    start_wayland_bubble_drag, toggle_panel, update_bubble_drag, VisibilityPayload,
+    WindowRuntimeState, BUBBLE_WINDOW_LABEL, PANEL_WINDOW_LABEL, SNIP_OVERLAY_WINDOW_LABEL,
 };
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -49,7 +49,10 @@ pub fn run() {
 
             let store = StateStore::load_or_init(&handle);
             let initial_snap = store.snapshot();
-            let runtime = WindowRuntimeState::new(initial_snap.window.panel_pinned);
+            let runtime = WindowRuntimeState::new(
+                initial_snap.window.panel_pinned,
+                initial_snap.window.top_attached,
+            );
             let pomodoro = PomodoroEngine::new(initial_snap.pomodoro);
             let clipboard = ClipboardManager::new();
             let screenshot = ScreenshotState::new();
@@ -88,11 +91,23 @@ pub fn run() {
                     }
                 }
                 WindowEvent::Focused(false) if label == BUBBLE_WINDOW_LABEL => {
-                    // NEVER hide or minimize `bubble_window` on blur. Re-assert top-level
-                    // floating hints so clicking a browser/app never pushes the bubble underneath.
+                    // SAFEGUARD #3: When top-attached Dynamic Island is expanded, auto-collapse on
+                    // outside click ONLY when unpinned and NO file picker, color modal, pointer press,
+                    // or screenshot capture is active. Never hide `bubble_window` itself on blur.
                     let ss_state = app.state::<ScreenshotState>();
                     if !ss_state.in_progress.load(Ordering::Acquire) {
-                        enforce_bubble_always_on_top(app);
+                        let runtime = app.state::<WindowRuntimeState>();
+                        let is_top = runtime.is_top_attached.load(Ordering::Acquire);
+                        let is_open = runtime.is_panel_open.load(Ordering::Acquire);
+                        let is_pinned = runtime.is_panel_pinned.load(Ordering::Acquire);
+                        let pointer_active = runtime.bubble_pointer_active.load(Ordering::Acquire);
+                        let dialog_open = runtime.dialog_open.load(Ordering::Acquire);
+
+                        if is_top && is_open && !is_pinned && !pointer_active && !dialog_open {
+                            close_panel_due_to_blur(app);
+                        } else {
+                            enforce_bubble_always_on_top(app);
+                        }
                     }
                 }
                 WindowEvent::CloseRequested { api, .. }
@@ -132,6 +147,7 @@ pub fn run() {
             toggle_panel,
             close_panel,
             confirm_hide_panel,
+            confirm_collapse_top_island,
             set_panel_pinned,
             set_dialog_guard,
             get_app_state,

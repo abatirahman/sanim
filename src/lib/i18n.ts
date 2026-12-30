@@ -107,6 +107,7 @@ export interface SanimCopy {
   backBtn: string;
   settingsTitle: string;
   accentColorLabel: string;
+  accentColorHint: string;
   chooseColorBtn: string;
   panelColorLabel: string;
   panelSolidnessLabel: string;
@@ -226,11 +227,13 @@ const EN_COPY: SanimCopy = {
 
   backBtn: "Back",
   settingsTitle: "Settings",
-  accentColorLabel: "Accent Color",
+  accentColorLabel: "Panel Accent Color",
+  accentColorHint:
+    "Colors buttons and controls inside the panel. The mascot stays near-black.",
   chooseColorBtn: "Custom Color",
   panelColorLabel: "Panel Background",
   panelSolidnessLabel: "Panel Solidness",
-  bubbleSizeLabel: "Bubble Size",
+  bubbleSizeLabel: "Detached Mascot Size",
   bubbleSmaller: "Smaller",
   bubbleLarger: "Larger",
   autostartSettingTitle: "Start automatically on boot",
@@ -344,11 +347,13 @@ const ID_COPY: SanimCopy = {
 
   backBtn: "Kembali",
   settingsTitle: "Pengaturan",
-  accentColorLabel: "Warna Aksen",
+  accentColorLabel: "Warna Aksen Panel",
+  accentColorHint:
+    "Mewarnai tombol dan kontrol di dalam panel. Maskot tetap hitam pekat.",
   chooseColorBtn: "Pilih Warna",
   panelColorLabel: "Warna Latar Panel",
   panelSolidnessLabel: "Ketebalan Panel",
-  bubbleSizeLabel: "Ukuran Gelembung",
+  bubbleSizeLabel: "Ukuran Maskot Lepas",
   bubbleSmaller: "Lebih Kecil",
   bubbleLarger: "Lebih Besar",
   autostartSettingTitle: "Mulai otomatis saat komputer menyala",

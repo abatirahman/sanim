@@ -21,6 +21,7 @@ import type { PomodoroPhase, PomodoroSnapshot } from "../types/sanim";
 
 interface PomodoroTabProps {
   copy: SanimCopy;
+  twoColumnRightFooter?: React.ReactNode;
 }
 
 const FOCUS_CHIPS = [15, 25, 45] as const;
@@ -32,7 +33,10 @@ function formatClock(totalSeconds: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-export const PomodoroTab: React.FC<PomodoroTabProps> = ({ copy }) => {
+export const PomodoroTab: React.FC<PomodoroTabProps> = ({
+  copy,
+  twoColumnRightFooter,
+}) => {
   const [snap, setSnap] = useState<PomodoroSnapshot>({
     phase: "focus",
     status: "idle",
@@ -93,125 +97,126 @@ export const PomodoroTab: React.FC<PomodoroTabProps> = ({ copy }) => {
     setSnap(next);
   };
 
-  return (
-    <div
-      className="sanim-tab-fade"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: "var(--section-gap)",
-      }}
+  const modeRow = (
+    <div className="sanim-mode-row">
+      <div className="sanim-mode-segmented" role="group">
+        {(
+          [
+            { id: "focus", label: copy.phaseFocus },
+            { id: "break", label: copy.phaseBreak },
+          ] as const
+        ).map((ph) => {
+          const active = snap.phase === ph.id;
+          return (
+            <button
+              key={ph.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => void handleReset(ph.id)}
+              className="sanim-pressable sanim-mode-btn"
+              style={{
+                backgroundColor: active ? "var(--sanim-accent)" : "transparent",
+                color: active
+                  ? "var(--sanim-accent-fg)"
+                  : "var(--sanim-panel-muted)",
+              }}
+            >
+              {ph.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <button
+        type="button"
+        aria-pressed={snap.chimeEnabled}
+        onClick={() =>
+          void handleConfigUpdate(
+            snap.focusMinutes,
+            snap.breakMinutes,
+            !snap.chimeEnabled
+          )
+        }
+        className="sanim-pressable sanim-control-btn-sm"
+        style={{
+          backgroundColor: "var(--sanim-surface)",
+          color: snap.chimeEnabled
+            ? "var(--sanim-accent)"
+            : "var(--sanim-panel-muted)",
+        }}
+      >
+        {snap.chimeEnabled ? (
+          <Bell className="w-4 h-4 shrink-0" />
+        ) : (
+          <BellOff className="w-4 h-4 shrink-0" />
+        )}
+        <span>{snap.chimeEnabled ? copy.soundOn : copy.soundMuted}</span>
+      </button>
+    </div>
+  );
+
+  const timerCard = (
+    <section
+      className="sanim-timer-card"
+      style={
+        twoColumnRightFooter !== undefined
+          ? { flex: "1 1 auto", padding: "var(--space-4)" }
+          : undefined
+      }
     >
-      {/* Mode Row: Focus/Break segmented control on left, Sound toggle on right (both 36px high) */}
-      <div className="sanim-mode-row">
-        <div className="sanim-mode-segmented" role="group">
-          {(
-            [
-              { id: "focus", label: copy.phaseFocus },
-              { id: "break", label: copy.phaseBreak },
-            ] as const
-          ).map((ph) => {
-            const active = snap.phase === ph.id;
-            return (
-              <button
-                key={ph.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => void handleReset(ph.id)}
-                className="sanim-pressable sanim-mode-btn"
-                style={{
-                  backgroundColor: active
-                    ? "var(--sanim-accent)"
-                    : "transparent",
-                  color: active
-                    ? "var(--sanim-accent-fg)"
-                    : "var(--sanim-panel-muted)",
-                }}
-              >
-                {ph.label}
-              </button>
-            );
-          })}
-        </div>
+      <div
+        className="sanim-timer-digits"
+        style={
+          twoColumnRightFooter !== undefined ? { fontSize: "46px" } : undefined
+        }
+      >
+        {formatClock(snap.remainingSeconds)}
+      </div>
+
+      <div className="sanim-timer-actions">
+        <button
+          type="button"
+          onClick={() => void handleToggleRun()}
+          className="sanim-pressable sanim-timer-start"
+          style={{
+            backgroundColor: "var(--sanim-accent)",
+            color: "var(--sanim-accent-fg)",
+          }}
+        >
+          {snap.status === "running" ? (
+            <>
+              <Pause className="w-4 h-4 shrink-0" />
+              <span>{copy.timerPause}</span>
+            </>
+          ) : (
+            <>
+              <Play className="w-4 h-4 shrink-0" />
+              <span>
+                {snap.status === "paused" ? copy.timerResume : copy.timerStart}
+              </span>
+            </>
+          )}
+        </button>
 
         <button
           type="button"
-          aria-pressed={snap.chimeEnabled}
-          onClick={() =>
-            void handleConfigUpdate(
-              snap.focusMinutes,
-              snap.breakMinutes,
-              !snap.chimeEnabled
-            )
-          }
-          className="sanim-pressable sanim-control-btn-sm"
+          title={copy.timerResetTooltip}
+          aria-label={copy.timerResetTooltip}
+          onClick={() => void handleReset()}
+          className="sanim-pressable sanim-timer-reset"
           style={{
-            backgroundColor: "var(--sanim-surface)",
-            color: snap.chimeEnabled
-              ? "var(--sanim-accent)"
-              : "var(--sanim-panel-muted)",
+            backgroundColor: "var(--sanim-surface-hover)",
+            color: "var(--sanim-panel-muted)",
           }}
         >
-          {snap.chimeEnabled ? (
-            <Bell className="w-4 h-4 shrink-0" />
-          ) : (
-            <BellOff className="w-4 h-4 shrink-0" />
-          )}
-          <span>{snap.chimeEnabled ? copy.soundOn : copy.soundMuted}</span>
+          <RotateCcw className="w-4 h-4" />
         </button>
       </div>
+    </section>
+  );
 
-      {/* Timer Card: 24px vertical padding, centered 56px digits -> 16px gap -> centered Start + 44x44 Reset */}
-      <section className="sanim-timer-card">
-        <div className="sanim-timer-digits">
-          {formatClock(snap.remainingSeconds)}
-        </div>
-
-        <div className="sanim-timer-actions">
-          <button
-            type="button"
-            onClick={() => void handleToggleRun()}
-            className="sanim-pressable sanim-timer-start"
-            style={{
-              backgroundColor: "var(--sanim-accent)",
-              color: "var(--sanim-accent-fg)",
-            }}
-          >
-            {snap.status === "running" ? (
-              <>
-                <Pause className="w-4 h-4 shrink-0" />
-                <span>{copy.timerPause}</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4 shrink-0" />
-                <span>
-                  {snap.status === "paused"
-                    ? copy.timerResume
-                    : copy.timerStart}
-                </span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            title={copy.timerResetTooltip}
-            aria-label={copy.timerResetTooltip}
-            onClick={() => void handleReset()}
-            className="sanim-pressable sanim-timer-reset"
-            style={{
-              backgroundColor: "var(--sanim-surface-hover)",
-              color: "var(--sanim-panel-muted)",
-            }}
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-        </div>
-      </section>
-
-      {/* Duration Settings: 2-row Grid with shared columns [label 96px] [chips 1fr] [stepper auto] */}
-      <section className="sanim-duration-grid">
+  const durationGrid = (
+    <section className="sanim-duration-grid">
         {/* Row 1: Focus length | 15 / 25 / 45 | [-] value [+] */}
         <span className="sanim-duration-label">{copy.focusDurationLabel}</span>
 
@@ -357,7 +362,38 @@ export const PomodoroTab: React.FC<PomodoroTabProps> = ({ copy }) => {
             <Plus className="w-3.5 h-3.5" />
           </button>
         </div>
-      </section>
+    </section>
+  );
+
+  if (twoColumnRightFooter !== undefined) {
+    return (
+      <div className="sanim-tab-fade sanim-island-two-col-fill">
+        <div className="sanim-island-col-fill">
+          {modeRow}
+          {timerCard}
+        </div>
+        <div className="sanim-island-col-scroll sanim-scroll-area">
+          <div className="sanim-card" style={{ padding: "var(--space-3)" }}>
+            {durationGrid}
+          </div>
+          {twoColumnRightFooter}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="sanim-tab-fade"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--section-gap)",
+      }}
+    >
+      {modeRow}
+      {timerCard}
+      {durationGrid}
     </div>
   );
 };

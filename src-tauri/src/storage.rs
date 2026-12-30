@@ -15,6 +15,7 @@ pub struct PersistedWindowState {
     pub bubble_x: Option<i32>,
     pub bubble_y: Option<i32>,
     pub panel_pinned: bool,
+    pub top_attached: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -333,9 +334,19 @@ impl StateStore {
     }
 
     pub fn save_bubble_position(&self, x: i32, y: i32) -> Result<(), String> {
+        self.save_bubble_placement(x, y, false)
+    }
+
+    pub fn save_bubble_placement(
+        &self,
+        x: i32,
+        y: i32,
+        top_attached: bool,
+    ) -> Result<(), String> {
         self.mutate_and_persist(|state| {
             state.window.bubble_x = Some(x);
             state.window.bubble_y = Some(y);
+            state.window.top_attached = top_attached;
         })
         .map(|_| ())
     }
@@ -721,6 +732,32 @@ mod tests {
 
         let recovered = StateStore::load_from_path(state_path.clone()).snapshot();
         assert_eq!(recovered, PersistedState::default());
+
+        let _ = fs::remove_dir_all(state_path.parent().unwrap());
+    }
+
+    #[test]
+    fn test_top_attached_window_state_persists_and_defaults_false_for_legacy() {
+        let state_path = unique_temp_state_path("top_attached");
+        fs::create_dir_all(state_path.parent().unwrap()).unwrap();
+        fs::write(
+            &state_path,
+            br##"{ "window": { "bubble_x": 420, "bubble_y": 0, "panel_pinned": true } }"##,
+        )
+        .unwrap();
+
+        let store = StateStore::load_from_path(state_path.clone());
+        let initial = store.window_state();
+        assert_eq!(initial.bubble_x, Some(420));
+        assert_eq!(initial.bubble_y, Some(0));
+        assert!(initial.panel_pinned);
+        assert!(!initial.top_attached);
+
+        store.save_bubble_placement(640, 0, true).unwrap();
+        let reloaded = StateStore::load_from_path(state_path.clone()).window_state();
+        assert_eq!(reloaded.bubble_x, Some(640));
+        assert_eq!(reloaded.bubble_y, Some(0));
+        assert!(reloaded.top_attached);
 
         let _ = fs::remove_dir_all(state_path.parent().unwrap());
     }

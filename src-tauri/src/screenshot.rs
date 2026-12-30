@@ -1,7 +1,7 @@
 use crate::clipboard::ClipboardManager;
 use crate::storage::emit_toast;
 use crate::windows::{
-    emit_mascot_success, enforce_bubble_always_on_top, open_panel, BubbleStatePayload,
+    emit_mascot_success, enforce_bubble_always_on_top, finalize_collapse_top_island, open_panel,
     VisibilityPayload, WindowRuntimeState, BUBBLE_WINDOW_LABEL, PANEL_WINDOW_LABEL,
     SNIP_OVERLAY_WINDOW_LABEL,
 };
@@ -249,13 +249,21 @@ async fn hide_windows_for_capture(app: &AppHandle) -> (Option<(i32, i32)>, bool)
         let _ = panel.hide();
     }
 
-    let _ = app.emit(
-        "sanim://bubble-state",
-        BubbleStatePayload {
-            is_open: false,
-            is_wayland: runtime.is_wayland_native,
-        },
-    );
+    // If the top-attached Dynamic Island was expanded and unpinned when starting capture,
+    // reset its window rect back to compact 268x80 while hidden so restoring after capture
+    // shows the compact symbiote cleanly (pinned islands re-expand via `open_panel` on restore).
+    if !was_pinned
+        && runtime.is_top_attached.load(Ordering::Acquire)
+        && (runtime.is_island_expanded.load(Ordering::Acquire)
+            || runtime.is_island_collapsing.load(Ordering::Acquire))
+    {
+        finalize_collapse_top_island(app);
+    } else {
+        let _ = app.emit(
+            "sanim://bubble-state",
+            runtime.bubble_state_payload(false, false),
+        );
+    }
 
     // Wait ~210ms for OS DWM / compositor window fade-out animations to complete
     tokio::time::sleep(Duration::from_millis(WINDOW_FADEOUT_DELAY_MS)).await;

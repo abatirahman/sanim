@@ -666,6 +666,226 @@ input {
     transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+/* Top-edge compact symbiote mode (268x80): keep ceiling tendrils flush at y = 0 */
+.sanim-bubble-button.is-top-attached,
+.sanim-bubble-button.is-top-attached.mascot-hover,
+.sanim-bubble-button.is-top-attached.mascot-open,
+.sanim-bubble-button.is-top-attached.mascot-open.is-pointer-over,
+.sanim-bubble-button.is-top-attached.mascot-success,
+.sanim-bubble-button.is-top-attached.mascot-drag {
+  width: 268px;
+  height: 80px;
+  border-radius: 0;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* =========================================================================
+   Expanded Top-Attached Symbiote Dynamic Island (~640x340 inside 648x348)
+   Always #0B0B0F dark surface tokens regardless of detached Light/Custom mode
+   ========================================================================= */
+
+.sanim-island-shell {
+  --sanim-panel-fg: #f8fafc;
+  --sanim-panel-muted: rgba(248, 250, 252, 0.72);
+  --sanim-panel-subtle: rgba(248, 250, 252, 0.5);
+  --sanim-panel-border: rgba(255, 255, 255, 0.1);
+  --sanim-surface: rgba(255, 255, 255, 0.06);
+  --sanim-surface-hover: rgba(255, 255, 255, 0.105);
+  --sanim-panel-solid-bg: transparent;
+
+  position: absolute;
+  inset: 0;
+  padding: 20px 34px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--sanim-panel-fg);
+  will-change: opacity;
+}
+
+.sanim-island-shell * {
+  min-width: 0;
+}
+
+.sanim-island-chrome {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--sanim-panel-border);
+}
+
+.sanim-island-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sanim-island-eyes-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.07);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sanim-island-eye-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.sanim-island-tabs {
+  display: inline-grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 4px;
+  padding: 3px;
+  margin-left: 4px;
+  border-radius: var(--radius-control);
+  background: var(--sanim-surface);
+}
+
+.sanim-island-tab-btn {
+  min-height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-inner);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sanim-island-workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sanim-island-two-col-fill {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.sanim-island-col-fill {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sanim-island-col-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sanim-island-subview {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sanim-island-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.sanim-island-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sanim-island-shell .sanim-shortcuts-section {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+  background: var(--sanim-surface);
+  border-radius: var(--radius-card);
+  padding: 10px 12px;
+}
+
+.sanim-island-shell .sanim-shortcuts-grid {
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  gap: 6px;
+}
+
+.sanim-island-shell .sanim-shortcut-tile {
+  min-width: 68px;
+  min-height: 62px;
+  padding: 6px;
+}
+
+.sanim-island-shell .sanim-shortcut-icon {
+  font-size: 22px;
+}
+
+.sanim-island-shell .sanim-toast-bar {
+  padding: 0;
+}
+
+.sanim-island-shell .sanim-duration-grid {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 6px;
+}
+
+.sanim-island-shell .sanim-duration-label {
+  grid-column: 1 / -1;
+}
+
+.sanim-slime-eyes-morph {
+  will-change: transform, opacity;
+  transform-origin: 0px 0px;
+  transition:
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sanim-slime-close-morph {
+  will-change: transform, opacity;
+  transform-origin: 0px 0px;
+  transition:
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sanim-slime-check-pop {
+  will-change: transform, opacity;
+  transform-origin: 0px 0px;
+  transition:
+    opacity 140ms ease-out,
+    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
 .sanim-pressable {
   will-change: transform, opacity;
   transition:
