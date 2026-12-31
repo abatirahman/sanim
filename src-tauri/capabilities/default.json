@@ -5,8 +5,7 @@
   "windows": [
     "bubble_window",
     "panel_window",
-    "snip_overlay_window",
-    "webgl_spike_window"
+    "snip_overlay_window"
   ],
   "permissions": [
     "core:default",

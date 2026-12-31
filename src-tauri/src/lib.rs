@@ -3,7 +3,6 @@ pub mod i18n;
 pub mod pomodoro;
 pub mod screenshot;
 pub mod shortcuts;
-pub mod spike;
 pub mod storage;
 pub mod tray;
 pub mod windows;
@@ -69,13 +68,7 @@ pub fn run() {
                 eprintln!("[sanim] System tray unavailable in current session: {err}");
             }
 
-            if spike::is_webgl_spike_enabled() {
-                if let Err(err) = spike::init_webgl_spike(&handle) {
-                    eprintln!("[sanim] WebGL spike init failed: {err}");
-                }
-            } else {
-                initialize_windows_on_startup(&handle);
-            }
+            initialize_windows_on_startup(&handle);
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -182,11 +175,6 @@ pub fn run() {
             get_frozen_snip_frame,
             complete_region_snip,
             cancel_region_snip,
-            spike::spike_resize_top_window,
-            spike::spike_set_input_shape,
-            spike::spike_log_phase,
-            spike::spike_capture_desktop,
-            spike::spike_finish_report,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Sanim application");

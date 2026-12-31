@@ -666,7 +666,7 @@ input {
     transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Top-edge compact symbiote mode (268x80): keep ceiling tendrils flush at y = 0 */
+/* Top-edge compact island mode (268x80): shape stays flush at y = 0 */
 .sanim-bubble-button.is-top-attached,
 .sanim-bubble-button.is-top-attached.mascot-hover,
 .sanim-bubble-button.is-top-attached.mascot-open,
@@ -680,7 +680,7 @@ input {
 }
 
 /* =========================================================================
-   Expanded Top-Attached Symbiote Dynamic Island (~640x340 inside 648x348)
+   Expanded Top-Attached Dynamic Island (~640x340 inside 648x348)
    Always #0B0B0F dark surface tokens regardless of detached Light/Custom mode
    ========================================================================= */
 

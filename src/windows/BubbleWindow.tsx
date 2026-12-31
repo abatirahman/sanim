@@ -33,9 +33,6 @@ const DETACH_SNAP_PULL_PX = 80;
 const EXPANDED_VIEWPORT_READY_MIN_WIDTH = 500;
 const EXPAND_RESIZE_WAIT_MAX_MS = 48;
 const AUTO_DIM_DELAY_MS = 6000;
-const BLINK_MIN_INTERVAL_MS = 4000;
-const BLINK_MAX_INTERVAL_MS = 7000;
-const BLINK_HOLD_MS = 140;
 const SUCCESS_DURATION_MS = 900;
 
 interface PointerSession {
@@ -58,13 +55,11 @@ export const BubbleWindow: React.FC = () => {
   const [islandPhase, setIslandPhase] = useState<IslandVisualPhase>("compact");
   const [compactOffsetX, setCompactOffsetX] = useState(0);
   const [isRetracting, setIsRetracting] = useState(false);
-  const [splatToken, setSplatToken] = useState(0);
-  const [stretchPullPx, setStretchPullPx] = useState(0);
-  const [stretchLeanPx, setStretchLeanPx] = useState(0);
+  const [, setStretchPullPx] = useState(0);
+  const [, setStretchLeanPx] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
-  const [isBlinking, setIsBlinking] = useState(false);
   const [isAutoDimmed, setIsAutoDimmed] = useState(false);
   const [isWindowVisible, setIsWindowVisible] = useState(true);
   const [isDocHidden, setIsDocHidden] = useState(
@@ -234,7 +229,6 @@ export const BubbleWindow: React.FC = () => {
         setIslandPhase("compact");
         setStretchPullPx(0);
         setStretchLeanPx(0);
-        setSplatToken((n) => n + 1);
         return;
       }
 
@@ -307,50 +301,6 @@ export const BubbleWindow: React.FC = () => {
       }
     };
   }, [resetAutoDimTimer]);
-
-  useEffect(() => {
-    if (
-      mascotState !== "IDLE" ||
-      islandPhase !== "compact" ||
-      !isWindowVisible ||
-      isDocHidden ||
-      prefersReducedMotion
-    ) {
-      setIsBlinking(false);
-      return;
-    }
-
-    let nextBlinkTimeout: number | null = null;
-    let openEyesTimeout: number | null = null;
-
-    const scheduleNextBlink = () => {
-      const delay =
-        BLINK_MIN_INTERVAL_MS +
-        Math.random() * (BLINK_MAX_INTERVAL_MS - BLINK_MIN_INTERVAL_MS);
-
-      nextBlinkTimeout = window.setTimeout(() => {
-        setIsBlinking(true);
-        openEyesTimeout = window.setTimeout(() => {
-          setIsBlinking(false);
-          scheduleNextBlink();
-        }, BLINK_HOLD_MS);
-      }, delay);
-    };
-
-    scheduleNextBlink();
-
-    return () => {
-      if (nextBlinkTimeout !== null) window.clearTimeout(nextBlinkTimeout);
-      if (openEyesTimeout !== null) window.clearTimeout(openEyesTimeout);
-      setIsBlinking(false);
-    };
-  }, [
-    isDocHidden,
-    islandPhase,
-    isWindowVisible,
-    mascotState,
-    prefersReducedMotion,
-  ]);
 
   const handleContentOpacitySample = useCallback((opacity: number) => {
     if (islandContentRef.current) {
@@ -549,7 +499,6 @@ export const BubbleWindow: React.FC = () => {
 
   const isSlimeMode = isTopAttached || isRetracting;
   const isIslandStage = isTopAttached && islandPhase !== "compact";
-  const isActiveWindow = isWindowVisible && !isDocHidden;
   const copy = getCopy(language);
 
   // Expanded / Morphing 648x348 Top-Attached Dynamic Island Stage
@@ -559,17 +508,10 @@ export const BubbleWindow: React.FC = () => {
         <div className="relative w-[648px] h-[348px] shrink-0">
           <TopSlimeSvg
             state={mascotState}
-            isBlinking={false}
             eyeOffsetX={0}
             eyeOffsetY={0}
-            isTopAttached={isTopAttached}
-            isRetracting={false}
             islandPhase={islandPhase}
             compactOffsetX={compactOffsetX}
-            splatToken={splatToken}
-            stretchPullPx={0}
-            stretchLeanPx={0}
-            isActiveWindow={isActiveWindow}
             prefersReducedMotion={prefersReducedMotion}
             onExpandComplete={handleExpandComplete}
             onCollapseComplete={handleCollapseComplete}
@@ -648,23 +590,16 @@ export const BubbleWindow: React.FC = () => {
         {isSlimeMode ? (
           <TopSlimeSvg
             state={mascotState}
-            isBlinking={isBlinking}
             eyeOffsetX={eyeOffset.x}
             eyeOffsetY={eyeOffset.y}
-            isTopAttached={isTopAttached}
-            isRetracting={isRetracting}
             islandPhase="compact"
             compactOffsetX={0}
-            splatToken={splatToken}
-            stretchPullPx={stretchPullPx}
-            stretchLeanPx={stretchLeanPx}
-            isActiveWindow={isActiveWindow}
             prefersReducedMotion={prefersReducedMotion}
           />
         ) : (
           <MascotSvg
             state={mascotState}
-            isBlinking={isBlinking}
+            isBlinking={false}
             eyeOffsetX={eyeOffset.x}
             eyeOffsetY={eyeOffset.y}
           />

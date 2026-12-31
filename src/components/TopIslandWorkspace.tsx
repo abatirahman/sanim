@@ -223,7 +223,7 @@ export const TopIslandWorkspace: React.FC<TopIslandWorkspaceProps> = ({
         pointerEvents: interactive ? "auto" : "none",
       }}
     >
-      {/* Top Compact Header Chrome inside #0B0B0F Symbiote Dynamic Island */}
+      {/* Top Compact Header Chrome inside #0B0B0F Dynamic Island */}
       <header className="sanim-island-chrome">
         <div className="sanim-island-brand">
           <button

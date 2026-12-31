@@ -83,8 +83,7 @@ export function resolveCurrentWindowKind(): WindowKind {
   if (
     queryKind === "bubble" ||
     queryKind === "panel" ||
-    queryKind === "snip_overlay" ||
-    queryKind === "webgl_spike"
+    queryKind === "snip_overlay"
   ) {
     return queryKind;
   }
@@ -93,7 +92,6 @@ export function resolveCurrentWindowKind(): WindowKind {
     const label = getCurrentWindow().label;
     if (label === "panel_window") return "panel";
     if (label === "snip_overlay_window") return "snip_overlay";
-    if (label === "webgl_spike_window") return "webgl_spike";
   }
 
   return "bubble";
