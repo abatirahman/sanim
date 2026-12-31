@@ -4,6 +4,7 @@ import { resolveCurrentWindowKind } from "./lib/tauri";
 import { BubbleWindow } from "./windows/BubbleWindow";
 import { PanelWindow } from "./windows/PanelWindow";
 import { SnipOverlayWindow } from "./windows/SnipOverlayWindow";
+import { WebglSpikeWindow } from "./windows/WebglSpikeWindow";
 import "./styles/index.css";
 
 const windowKind = resolveCurrentWindowKind();
@@ -14,6 +15,8 @@ function RootWindowRouter() {
       return <PanelWindow />;
     case "snip_overlay":
       return <SnipOverlayWindow />;
+    case "webgl_spike":
+      return <WebglSpikeWindow />;
     case "bubble":
     default:
       return <BubbleWindow />;

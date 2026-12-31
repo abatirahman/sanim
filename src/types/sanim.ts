@@ -1,4 +1,4 @@
-export type WindowKind = "bubble" | "panel" | "snip_overlay";
+export type WindowKind = "bubble" | "panel" | "snip_overlay" | "webgl_spike";
 
 export type PanelOrigin =
   | "bottom-right"
