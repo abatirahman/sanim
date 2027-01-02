@@ -1,6 +1,6 @@
 [package]
 name = "sanim"
-version = "0.2.1"
+version = "0.2.2"
 description = "Sanim — Lightweight 100% local floating personal productivity assistant"
 authors = ["Sanim Contributors"]
 edition = "2021"
