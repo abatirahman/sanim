@@ -78,11 +78,11 @@ Grab the latest pre-built installer from the [**Releases Page**](https://github.
 
 | Platform | Installer | Size | Notes |
 | :--- | :--- | :---: | :--- |
-| **Windows (x64)** | `Sanim_0.1.0_x64-setup.exe` | ~2.43 MB | Recommended standard Windows installer |
-| **Windows (x64)** | `Sanim_0.1.0_x64_en-US.msi` | ~3.58 MB | Enterprise / MSI installer |
-| **Debian / Ubuntu / Kali** | `Sanim_0.1.0_amd64.deb` | ~5.51 MB | Install with `sudo apt install ./Sanim_0.1.0_amd64.deb` |
-| **Fedora / RHEL** | `Sanim-0.1.0-1.x86_64.rpm` | ~5.51 MB | Install with `sudo dnf install ./Sanim-0.1.0-1.x86_64.rpm` |
-| **Universal Linux** | `Sanim_0.1.0_amd64.AppImage` | ~85.8 MB | `chmod +x Sanim_0.1.0_amd64.AppImage && ./Sanim_0.1.0_amd64.AppImage` |
+| **Windows (x64)** | `Sanim_0.2.0_x64-setup.exe` | ~2.43 MB | Recommended standard Windows installer |
+| **Windows (x64)** | `Sanim_0.2.0_x64_en-US.msi` | ~3.58 MB | Enterprise / MSI installer |
+| **Debian / Ubuntu / Kali** | `Sanim_0.2.0_amd64.deb` | ~5.51 MB | Install with `sudo apt install ./Sanim_0.2.0_amd64.deb` |
+| **Fedora / RHEL** | `Sanim-0.2.0-1.x86_64.rpm` | ~5.51 MB | Install with `sudo dnf install ./Sanim-0.2.0-1.x86_64.rpm` |
+| **Universal Linux** | `Sanim_0.2.0_amd64.AppImage` | ~85.8 MB | `chmod +x Sanim_0.2.0_amd64.AppImage && ./Sanim_0.2.0_amd64.AppImage` |
 
 ---
 
