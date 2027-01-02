@@ -9,49 +9,26 @@ pub const BUBBLE_WINDOW_LABEL: &str = "bubble_window";
 pub const PANEL_WINDOW_LABEL: &str = "panel_window";
 pub const SNIP_OVERLAY_WINDOW_LABEL: &str = "snip_overlay_window";
 
-/// Detached mascot window bounds (logical px).
+/// Native Wayland fallback mascot window bounds (logical px).
 pub const BUBBLE_NORMAL_WIDTH_LOGICAL: f64 = 68.0;
 pub const BUBBLE_NORMAL_HEIGHT_LOGICAL: f64 = 68.0;
 
-/// Compact top-attached symbiote window bounds (logical px): tight around ~260x72 landscape symbiote.
+/// Compact top-attached slime window bounds (logical px).
 pub const BUBBLE_ATTACHED_WIDTH_LOGICAL: f64 = 268.0;
 pub const BUBBLE_ATTACHED_HEIGHT_LOGICAL: f64 = 80.0;
 
-/// Expanded top-attached Dynamic Island window bounds (logical px): tight around ~640x340 2-column island.
+/// Expanded top-attached panel window bounds (logical px).
 pub const ISLAND_EXPANDED_WIDTH_LOGICAL: f64 = 648.0;
 pub const ISLAND_EXPANDED_HEIGHT_LOGICAL: f64 = 348.0;
 
-/// Detached portrait panel bounds (logical px).
+/// Native Wayland portrait panel bounds (logical px).
 pub const PANEL_DEFAULT_WIDTH_LOGICAL: f64 = 360.0;
 pub const PANEL_DEFAULT_HEIGHT_LOGICAL: f64 = 600.0;
 
-/// Top & side magnetic attach zone threshold (logical px from work-area edge).
-pub const SNAP_THRESHOLD_LOGICAL_PX: f64 = 48.0;
-/// Downward drag distance (logical px) required to snap the symbiote tendrils and detach.
-/// Set to 80 logical px so the post-detach 68x68 bubble lands at `work_area.y + 73` logical px
-/// (25 logical px clearly beyond the 48 px attach zone), preventing accidental reattachment.
-pub const DETACH_SNAP_PULL_LOGICAL_PX: f64 = 80.0;
-/// Maximum visual downward eye-pod stretch inside the `268x80` compact window before snap.
-pub const MAX_VISUAL_STRETCH_LOGICAL_PX: f64 = 26.0;
-/// Duration of the post-snap tendril retraction before shrinking `268x80 -> 68x68`.
-pub const DETACH_RETRACT_DURATION_MS: u64 = 220;
-/// Logical Y shift eased during the 220 ms retract so the mascot centers cleanly at `(134, 40)`
-/// and shrinks `268x80 -> 68x68` to `work_area.y + 73` logical px (> 48 px attach threshold).
-const DETACH_RECOIL_WIN_SHIFT_LOGICAL_PX: f64 = 67.0;
-
-/// Expand / collapse morph duration (~280 ms) + Rust fallback timeout for collapse shrink.
-pub const ISLAND_MORPH_DURATION_MS: u64 = 280;
 const ISLAND_COLLAPSE_FALLBACK_TIMEOUT_MS: u64 = 350;
-
-const SNAP_DURATION_MS: u64 = 140;
-const TOP_ATTACH_TRAVEL_MS: u64 = 96;
-const SNAP_FRAME_MS: u64 = 8;
-const EDGE_MARGIN_LOGICAL_PX: f64 = 4.0;
 const PANEL_GAP_LOGICAL_PX: f64 = 10.0;
 const MONITOR_PAD_LOGICAL_PX: f64 = 12.0;
 const TASKBAR_BOTTOM_PAD_LOGICAL_PX: f64 = 48.0;
-const DEFAULT_RIGHT_OFFSET_LOGICAL_PX: f64 = 24.0;
-const DEFAULT_BOTTOM_OFFSET_LOGICAL_PX: f64 = 76.0;
 const CLOSE_FALLBACK_TIMEOUT_MS: u64 = 150;
 const BLUR_CLICK_GRACE_MS: u64 = 400;
 
@@ -66,6 +43,10 @@ pub struct RectI32 {
 impl RectI32 {
     pub fn contains_point(&self, px: i32, py: i32) -> bool {
         px >= self.x && px < self.x + self.width && py >= self.y && py < self.y + self.height
+    }
+
+    pub fn contains_x(&self, px: i32) -> bool {
+        px >= self.x && px < self.x + self.width
     }
 
     pub fn distance_sq_to_point(&self, px: i32, py: i32) -> i64 {
@@ -84,19 +65,10 @@ pub struct MonitorGeometry {
     pub scale_factor: f64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SnapTarget {
-    /// Attaches flush to `work_area.y` and resizes to `268x80` logical px around the bubble's X center.
-    TopAttach(RectI32),
-    /// Magnetic left/right snap (or viewport clamp) preserving the normal `68x68` logical bubble size.
-    Side { x: i32, y: i32 },
-}
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct IslandExpandedPlacement {
     pub rect: RectI32,
-    /// Logical X offset of the compact symbiote's center relative to the expanded 648px window's center.
-    /// Allows the 280 ms expand/collapse morph to originate from the exact screen X of the compact blob.
+    /// Logical X offset of the compact slime's center relative to the expanded window's center.
     pub compact_offset_logical_x: f64,
 }
 
@@ -144,17 +116,12 @@ pub struct BubbleStatePayload {
     pub is_island_open: bool,
     pub is_island_collapsing: bool,
     pub compact_offset_x: f64,
-    pub is_retracting: bool,
-    pub just_attached: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BubbleDragStatus {
     pub is_top_attached: bool,
-    pub is_retracting: bool,
-    pub stretch_pull_px: f64,
-    pub stretch_lean_px: f64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -172,26 +139,12 @@ pub struct PanelShellSnapshot {
     pub is_wayland: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DragMode {
-    FreeNormal,
-    TopTethered { work_area: RectI32 },
-    Retracting {
-        work_area: RectI32,
-        clamped_x_at_snap: i32,
-    },
-}
-
 #[derive(Debug, Clone, Copy)]
 struct DragAnchor {
     start_win_x: i32,
     start_win_y: i32,
-    latest_delta_x: f64,
-    latest_delta_y: f64,
-    delta_x_at_snap: f64,
+    start_win_w: i32,
     scale_factor: f64,
-    reduced_motion: bool,
-    mode: DragMode,
 }
 
 pub struct WindowRuntimeState {
@@ -202,49 +155,45 @@ pub struct WindowRuntimeState {
     pub is_top_attached: AtomicBool,
     pub is_island_expanded: AtomicBool,
     pub is_island_collapsing: AtomicBool,
-    pub is_retracting: AtomicBool,
     pub bubble_pointer_active: AtomicBool,
     pub dialog_open: AtomicBool,
     panel_transition_lock: AtomicBool,
     close_generation: AtomicU64,
-    snap_generation: AtomicU64,
     last_blur_close: Mutex<Option<Instant>>,
     drag_anchor: Mutex<Option<DragAnchor>>,
     last_bubble_rect: Mutex<Option<RectI32>>,
+    island_compact_x: Mutex<Option<i32>>,
     island_compact_center_x: Mutex<Option<i32>>,
     island_compact_offset_x: Mutex<f64>,
-    snap_handle: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
     latest_origin: Mutex<PanelOrigin>,
 }
 
 impl WindowRuntimeState {
-    pub fn new(initial_pinned: bool, initial_top_attached: bool) -> Self {
+    pub fn new(initial_pinned: bool, _initial_top_attached: bool) -> Self {
         let is_wayland_native = detect_native_wayland();
         Self {
             is_wayland_native,
             is_sanim_visible: AtomicBool::new(true),
             is_panel_open: AtomicBool::new(false),
             is_panel_pinned: AtomicBool::new(initial_pinned),
-            is_top_attached: AtomicBool::new(!is_wayland_native && initial_top_attached),
+            is_top_attached: AtomicBool::new(!is_wayland_native),
             is_island_expanded: AtomicBool::new(false),
             is_island_collapsing: AtomicBool::new(false),
-            is_retracting: AtomicBool::new(false),
             bubble_pointer_active: AtomicBool::new(false),
             dialog_open: AtomicBool::new(false),
             panel_transition_lock: AtomicBool::new(false),
             close_generation: AtomicU64::new(0),
-            snap_generation: AtomicU64::new(0),
             last_blur_close: Mutex::new(None),
             drag_anchor: Mutex::new(None),
             last_bubble_rect: Mutex::new(None),
+            island_compact_x: Mutex::new(None),
             island_compact_center_x: Mutex::new(None),
             island_compact_offset_x: Mutex::new(0.0),
-            snap_handle: Mutex::new(None),
             latest_origin: Mutex::new(PanelOrigin::BottomRight),
         }
     }
 
-    pub fn bubble_state_payload(&self, is_open: bool, just_attached: bool) -> BubbleStatePayload {
+    pub fn bubble_state_payload(&self, is_open: bool) -> BubbleStatePayload {
         let is_top = !self.is_wayland_native && self.is_top_attached.load(Ordering::Acquire);
         let is_collapsing = is_top && self.is_island_collapsing.load(Ordering::Acquire);
         let is_island_open = is_top && is_open && self.is_island_expanded.load(Ordering::Acquire);
@@ -265,14 +214,21 @@ impl WindowRuntimeState {
             } else {
                 0.0
             },
-            is_retracting: !self.is_wayland_native && self.is_retracting.load(Ordering::Acquire),
-            just_attached: !self.is_wayland_native && just_attached,
         }
     }
 
     fn record_bubble_rect(&self, rect: RectI32) {
         if let Ok(mut guard) = self.last_bubble_rect.lock() {
             *guard = Some(rect);
+        }
+    }
+
+    fn record_compact_anchor(&self, x: i32, width: i32) {
+        if let Ok(mut gx) = self.island_compact_x.lock() {
+            *gx = Some(x);
+        }
+        if let Ok(mut gcx) = self.island_compact_center_x.lock() {
+            *gcx = Some(x + width / 2);
         }
     }
 
@@ -290,24 +246,6 @@ impl WindowRuntimeState {
             .map(|t| t.elapsed() < Duration::from_millis(BLUR_CLICK_GRACE_MS))
             .unwrap_or(false)
     }
-
-    pub fn cancel_active_snap(&self) -> u64 {
-        let next_gen = self.snap_generation.fetch_add(1, Ordering::AcqRel) + 1;
-        if let Ok(mut guard) = self.snap_handle.lock() {
-            if let Some(handle) = guard.take() {
-                handle.abort();
-            }
-        }
-        next_gen
-    }
-
-    fn store_snap_handle(&self, handle: tauri::async_runtime::JoinHandle<()>) {
-        if let Ok(mut guard) = self.snap_handle.lock() {
-            if let Some(prev) = guard.replace(handle) {
-                prev.abort();
-            }
-        }
-    }
 }
 
 struct TransitionLockGuard<'a>(&'a AtomicBool);
@@ -324,6 +262,55 @@ impl Drop for TransitionLockGuard<'_> {
     fn drop(&mut self) {
         self.0.store(false, Ordering::Release);
     }
+}
+
+/// Locks the top mascot's `y` to `area_y` and clamps `x` within `area_x..=area_x + area_w - win_w`.
+pub fn clamp_top_position(
+    x: i32,
+    win_w: i32,
+    area_x: i32,
+    area_y: i32,
+    area_w: i32,
+) -> (i32, i32) {
+    let max_x = (area_x + area_w - win_w).max(area_x);
+    (x.clamp(area_x, max_x), area_y)
+}
+
+/// Computes the top-centered `(x, y)` position for a window of width `win_w` inside `work_area`.
+pub fn top_center_position(win_w: i32, area_x: i32, area_y: i32, area_w: i32) -> (i32, i32) {
+    let centered_x = area_x + (area_w - win_w) / 2;
+    clamp_top_position(centered_x, win_w, area_x, area_y, area_w)
+}
+
+/// Selects the monitor for a top-edge mascot at `(probe_cx, probe_y)`:
+/// 1. Exact monitor containing `(probe_cx, probe_y)`.
+/// 2. Monitor whose horizontal span contains `probe_cx` (handles vertically-offset side-by-side monitors).
+/// 3. Nearest monitor by 2D squared distance (keeps window on the outer monitor when dragged past an edge).
+pub fn select_monitor_for_top_drag(
+    monitors: &[MonitorGeometry],
+    probe_cx: i32,
+    probe_y: i32,
+) -> Option<MonitorGeometry> {
+    if monitors.is_empty() {
+        return None;
+    }
+    if let Some(exact) = monitors
+        .iter()
+        .find(|m| m.full_rect.contains_point(probe_cx, probe_y))
+    {
+        return Some(*exact);
+    }
+    if let Some(in_x_span) = monitors
+        .iter()
+        .filter(|m| m.full_rect.contains_x(probe_cx))
+        .min_by_key(|m| m.full_rect.distance_sq_to_point(probe_cx, probe_y))
+    {
+        return Some(*in_x_span);
+    }
+    monitors
+        .iter()
+        .min_by_key(|m| m.full_rect.distance_sq_to_point(probe_cx, probe_y))
+        .copied()
 }
 
 /// Detects whether Linux is running on the native Wayland GDK backend (where
@@ -347,93 +334,10 @@ pub fn detect_native_wayland() -> bool {
     }
 }
 
-/// Ease-out cubic curve `1 - (1 - t)^3` for magnetic edge snap and tether recoil.
-pub fn ease_out_cubic(t: f64) -> f64 {
-    let clamped = t.clamp(0.0, 1.0);
-    1.0 - (1.0 - clamped).powi(3)
-}
-
-/// Pure snap evaluation against a monitor's `work_area`:
-/// 1. Releasing within `48` logical px of `work_area.y` attaches flush to `work_area.y` as a
-///    `268x80` logical landscape symbiote centered horizontally on the bubble (winning over side snap in top corners).
-/// 2. Outside the top threshold, releasing within `48` logical px of the left or right edge snaps
-///    to that side with a `4` logical px margin while keeping the normal `68x68` logical bubble size.
-pub fn compute_snap_target(
-    bubble: RectI32,
-    work_area: RectI32,
-    scale_factor: f64,
-) -> Option<SnapTarget> {
-    let scale = if scale_factor > 0.0 { scale_factor } else { 1.0 };
-    let threshold = (SNAP_THRESHOLD_LOGICAL_PX * scale).round() as i32;
-
-    // Top attach takes strict priority over left/right side snap (including in top corners).
-    if bubble.y <= work_area.y + threshold {
-        let attached_w = (BUBBLE_ATTACHED_WIDTH_LOGICAL * scale).round() as i32;
-        let attached_h = (BUBBLE_ATTACHED_HEIGHT_LOGICAL * scale).round() as i32;
-        let center_x = bubble.x + bubble.width / 2;
-        let max_x = (work_area.x + work_area.width - attached_w).max(work_area.x);
-        let target_x = (center_x - attached_w / 2).clamp(work_area.x, max_x);
-        let target_y = work_area.y;
-
-        return Some(SnapTarget::TopAttach(RectI32 {
-            x: target_x,
-            y: target_y,
-            width: attached_w,
-            height: attached_h,
-        }));
-    }
-
-    let margin = (EDGE_MARGIN_LOGICAL_PX * scale).round() as i32;
-    let left_target = work_area.x + margin;
-    let right_target = (work_area.x + work_area.width - bubble.width - margin).max(left_target);
-    let min_y = work_area.y + margin;
-    let max_y = (work_area.y + work_area.height - bubble.height - margin).max(min_y);
-    let clamped_y = bubble.y.clamp(min_y, max_y);
-
-    let bubble_right = bubble.x + bubble.width;
-    let work_right = work_area.x + work_area.width;
-
-    let snapped_x = if bubble.x <= work_area.x + threshold {
-        Some(left_target)
-    } else if bubble_right >= work_right - threshold {
-        Some(right_target)
-    } else {
-        None
-    };
-
-    let target_x = snapped_x.unwrap_or_else(|| bubble.x.clamp(left_target, right_target));
-    if snapped_x.is_some() || target_x != bubble.x || clamped_y != bubble.y {
-        if target_x == bubble.x && clamped_y == bubble.y {
-            None
-        } else {
-            Some(SnapTarget::Side {
-                x: target_x,
-                y: clamped_y,
-            })
-        }
-    } else {
-        None
-    }
-}
-
-/// Pure magnetic edge snap `(x, y)` coordinate helper (delegates to `compute_snap_target`).
-pub fn compute_magnetic_snap_target(
-    bubble: RectI32,
-    monitor: RectI32,
-    scale_factor: f64,
-) -> Option<(i32, i32)> {
-    match compute_snap_target(bubble, monitor, scale_factor) {
-        Some(SnapTarget::TopAttach(rect)) => Some((rect.x, rect.y)),
-        Some(SnapTarget::Side { x, y }) => Some((x, y)),
-        None => None,
-    }
-}
-
-/// Pure placement calculator for expanding the top-attached compact symbiote (`268x80`)
-/// in place into the `648x348` logical Dynamic Island:
-/// - Flush at `y = work_area.y` (0 px gap below top edge / 44 px top panel).
-/// - Centered horizontally on `compact_center_x`, clamped inside `work_area` with `12` logical px side padding.
-/// - Clamps height to `work_area.height - pad` if ever needed (fits `1080p @ 150%` + `44 px` top panel with > 300 logical px spare).
+/// Pure placement calculator for expanding the top-attached compact mascot
+/// in place into the expanded top panel:
+/// - Flush at `y = work_area.y`.
+/// - Centered horizontally on `compact_center_x`, clamped inside `work_area`.
 pub fn compute_top_island_expanded_placement(
     compact_center_x: i32,
     work_area: RectI32,
@@ -467,40 +371,7 @@ pub fn compute_top_island_expanded_placement(
     }
 }
 
-/// Computes the shrunk `68x68` (scaled) bubble rect centered on the exact screen center of the
-/// `268x80` (scaled) retracting window, and recomputes `(start_win_x, start_win_y)` for the
-/// active pointer drag deltas so continuing to drag while pointer-down produces 0 px jump.
-pub fn compute_shrunk_rect_and_drag_anchor(
-    attached_rect: RectI32,
-    latest_delta_x: f64,
-    latest_delta_y: f64,
-    scale_factor: f64,
-) -> (RectI32, i32, i32) {
-    let scale = if scale_factor > 0.0 { scale_factor } else { 1.0 };
-    let normal_w = (BUBBLE_NORMAL_WIDTH_LOGICAL * scale).round() as i32;
-    let normal_h = (BUBBLE_NORMAL_HEIGHT_LOGICAL * scale).round() as i32;
-
-    let center_x = attached_rect.x + attached_rect.width / 2;
-    let center_y = attached_rect.y + attached_rect.height / 2;
-
-    let new_x = center_x - normal_w / 2;
-    let new_y = center_y - normal_h / 2;
-    let shrunk_rect = RectI32 {
-        x: new_x,
-        y: new_y,
-        width: normal_w,
-        height: normal_h,
-    };
-
-    let dx_phys = (latest_delta_x * scale).round() as i32;
-    let dy_phys = (latest_delta_y * scale).round() as i32;
-    let recomputed_start_x = new_x - dx_phys;
-    let recomputed_start_y = new_y - dy_phys;
-
-    (shrunk_rect, recomputed_start_x, recomputed_start_y)
-}
-
-/// Pure adjacent panel placement for the detached bubble (`360x600` portrait panel)
+/// Pure adjacent panel placement for the native Wayland portrait panel (`360x600`)
 /// with multi-monitor clamping and directional `transform-origin` calculation.
 pub fn compute_panel_placement(
     bubble: RectI32,
@@ -619,24 +490,16 @@ fn monitor_to_geometry(monitor: &Monitor) -> MonitorGeometry {
     }
 }
 
-fn resolve_monitor_geometry_for_point(
+fn resolve_top_monitor_geometry(
     app: &AppHandle,
     fallback_window: &WebviewWindow,
-    px: i32,
-    py: i32,
+    probe_cx: i32,
+    probe_y: i32,
 ) -> Option<MonitorGeometry> {
     if let Ok(monitors) = app.available_monitors() {
-        if let Some(exact) = monitors
-            .iter()
-            .find(|m| monitor_to_rect(m).contains_point(px, py))
-        {
-            return Some(monitor_to_geometry(exact));
-        }
-        if let Some(nearest) = monitors
-            .iter()
-            .min_by_key(|m| monitor_to_rect(m).distance_sq_to_point(px, py))
-        {
-            return Some(monitor_to_geometry(nearest));
+        let geos: Vec<MonitorGeometry> = monitors.iter().map(monitor_to_geometry).collect();
+        if let Some(chosen) = select_monitor_for_top_drag(&geos, probe_cx, probe_y) {
+            return Some(chosen);
         }
     }
 
@@ -660,9 +523,8 @@ fn expected_bubble_size_phys(runtime: &WindowRuntimeState, scale: f64) -> (i32, 
         );
     }
 
-    if runtime.is_top_attached.load(Ordering::Acquire)
-        && (runtime.is_island_expanded.load(Ordering::Acquire)
-            || runtime.is_island_collapsing.load(Ordering::Acquire))
+    if runtime.is_island_expanded.load(Ordering::Acquire)
+        || runtime.is_island_collapsing.load(Ordering::Acquire)
     {
         return (
             (ISLAND_EXPANDED_WIDTH_LOGICAL * eff_scale).round() as i32,
@@ -670,19 +532,10 @@ fn expected_bubble_size_phys(runtime: &WindowRuntimeState, scale: f64) -> (i32, 
         );
     }
 
-    if runtime.is_top_attached.load(Ordering::Acquire)
-        || runtime.is_retracting.load(Ordering::Acquire)
-    {
-        (
-            (BUBBLE_ATTACHED_WIDTH_LOGICAL * eff_scale).round() as i32,
-            (BUBBLE_ATTACHED_HEIGHT_LOGICAL * eff_scale).round() as i32,
-        )
-    } else {
-        (
-            (BUBBLE_NORMAL_WIDTH_LOGICAL * eff_scale).round() as i32,
-            (BUBBLE_NORMAL_HEIGHT_LOGICAL * eff_scale).round() as i32,
-        )
-    }
+    (
+        (BUBBLE_ATTACHED_WIDTH_LOGICAL * eff_scale).round() as i32,
+        (BUBBLE_ATTACHED_HEIGHT_LOGICAL * eff_scale).round() as i32,
+    )
 }
 
 fn get_bubble_rect(win: &WebviewWindow, runtime: &WindowRuntimeState) -> Option<(RectI32, f64)> {
@@ -856,28 +709,8 @@ fn apply_bubble_position_only(win: &WebviewWindow, runtime: &WindowRuntimeState,
     let _ = win.set_position(PhysicalPosition::new(x, y));
 }
 
-fn is_position_visible_on_any_monitor(
-    app: &AppHandle,
-    x: i32,
-    y: i32,
-    width: i32,
-    height: i32,
-) -> bool {
-    let Ok(monitors) = app.available_monitors() else {
-        return false;
-    };
-    if monitors.is_empty() {
-        return false;
-    }
-    let cx = x + width / 2;
-    let cy = y + height / 2;
-    monitors
-        .iter()
-        .any(|m| monitor_to_rect(m).contains_point(cx, cy))
-}
-
 /// Asserts true Always-on-Top, skip-taskbar, and all-workspaces visibility on `bubble_window`
-/// without stealing keyboard focus when compact/detached.
+/// without stealing keyboard focus when compact.
 pub fn enforce_bubble_always_on_top(app: &AppHandle) {
     let runtime = app.state::<WindowRuntimeState>();
     if !runtime.is_sanim_visible.load(Ordering::Acquire) {
@@ -908,7 +741,7 @@ pub fn enforce_bubble_always_on_top(app: &AppHandle) {
     }
 }
 
-/// Asserts Always-on-Top and taskbar/pager hints on `panel_window` whenever shown or pinned.
+/// Asserts Always-on-Top and taskbar/pager hints on `panel_window` whenever shown or pinned (native Wayland).
 pub fn enforce_panel_always_on_top(app: &AppHandle) {
     let Some(panel) = app.get_webview_window(PANEL_WINDOW_LABEL) else {
         return;
@@ -933,17 +766,17 @@ pub fn enforce_panel_always_on_top(app: &AppHandle) {
     }
 }
 
-/// Shrinks `bubble_window` back from `648x348` Dynamic Island to `268x80` compact symbiote
-/// anchored at the saved `island_compact_center_x` and `work_area.y`.
+/// Shrinks `bubble_window` back from the expanded top panel to the compact top mascot
+/// anchored at the exact saved `island_compact_x` and `work_area.y`.
 pub fn finalize_collapse_top_island(app: &AppHandle) {
     let runtime = app.state::<WindowRuntimeState>();
-    if !runtime.is_top_attached.load(Ordering::Acquire) {
+    if runtime.is_wayland_native {
         runtime.is_island_expanded.store(false, Ordering::Release);
         runtime.is_island_collapsing.store(false, Ordering::Release);
         return;
     }
 
-    // Never collapse if the island was re-opened in the meantime.
+    // Never collapse if the panel was re-opened in the meantime.
     if runtime.is_panel_open.load(Ordering::Acquire) {
         return;
     }
@@ -965,7 +798,7 @@ pub fn finalize_collapse_top_island(app: &AppHandle) {
                 .unwrap_or(fallback_cx);
 
             if let Some(geo) =
-                resolve_monitor_geometry_for_point(app, &bubble, saved_cx, cur_rect.y + 16)
+                resolve_top_monitor_geometry(app, &bubble, saved_cx, cur_rect.y + 16)
             {
                 let eff_scale = if geo.scale_factor > 0.0 {
                     geo.scale_factor
@@ -974,10 +807,21 @@ pub fn finalize_collapse_top_island(app: &AppHandle) {
                 };
                 let compact_w = (BUBBLE_ATTACHED_WIDTH_LOGICAL * eff_scale).round() as i32;
                 let compact_h = (BUBBLE_ATTACHED_HEIGHT_LOGICAL * eff_scale).round() as i32;
-                let max_x = (geo.work_area.x + geo.work_area.width - compact_w).max(geo.work_area.x);
-                let compact_x = (saved_cx - compact_w / 2).clamp(geo.work_area.x, max_x);
-                let compact_y = geo.work_area.y;
+                let raw_x = runtime
+                    .island_compact_x
+                    .lock()
+                    .ok()
+                    .and_then(|g| *g)
+                    .unwrap_or(saved_cx - compact_w / 2);
+                let (compact_x, compact_y) = clamp_top_position(
+                    raw_x,
+                    compact_w,
+                    geo.work_area.x,
+                    geo.work_area.y,
+                    geo.work_area.width,
+                );
 
+                runtime.record_compact_anchor(compact_x, compact_w);
                 apply_bubble_rect(
                     &bubble,
                     &runtime,
@@ -999,15 +843,13 @@ pub fn finalize_collapse_top_island(app: &AppHandle) {
         *g = 0.0;
     }
 
-    let _ = app.emit(
-        "sanim://bubble-state",
-        runtime.bubble_state_payload(false, false),
-    );
+    let _ = app.emit("sanim://bubble-state", runtime.bubble_state_payload(false));
     enforce_bubble_always_on_top(app);
 }
 
-/// Restores persisted `(x, y, top_attached)` bubble state on launch on the same monitor,
-/// or places the bubble in the primary monitor's bottom-right corner if first run or unplugged.
+/// Restores persisted `bubble_x` at the monitor's `work_area.y` (clamped if off-screen after a
+/// resolution change), or places the mascot at primary top-center on first run.
+/// On native Wayland, keeps the normal draggable mascot without positioning errors.
 pub fn initialize_windows_on_startup(app: &AppHandle) {
     let Some(bubble) = app.get_webview_window(BUBBLE_WINDOW_LABEL) else {
         return;
@@ -1022,9 +864,12 @@ pub fn initialize_windows_on_startup(app: &AppHandle) {
         runtime.is_top_attached.store(false, Ordering::Release);
         runtime.is_island_expanded.store(false, Ordering::Release);
         runtime.is_island_collapsing.store(false, Ordering::Release);
-        runtime.is_retracting.store(false, Ordering::Release);
         return;
     }
+
+    runtime.is_top_attached.store(true, Ordering::Release);
+    runtime.is_island_expanded.store(false, Ordering::Release);
+    runtime.is_island_collapsing.store(false, Ordering::Release);
 
     let persisted = store.window_state();
     let fallback_scale = bubble
@@ -1033,91 +878,49 @@ pub fn initialize_windows_on_startup(app: &AppHandle) {
         .filter(|s| *s > 0.0)
         .unwrap_or(1.0);
 
-    if let (Some(saved_x), Some(saved_y)) = (persisted.bubble_x, persisted.bubble_y) {
-        let probe_w = if persisted.top_attached {
-            (BUBBLE_ATTACHED_WIDTH_LOGICAL * fallback_scale).round() as i32
-        } else {
-            (BUBBLE_NORMAL_WIDTH_LOGICAL * fallback_scale).round() as i32
-        };
-        let probe_h = if persisted.top_attached {
-            (BUBBLE_ATTACHED_HEIGHT_LOGICAL * fallback_scale).round() as i32
-        } else {
-            (BUBBLE_NORMAL_HEIGHT_LOGICAL * fallback_scale).round() as i32
-        };
+    if let Some(saved_x) = persisted.bubble_x {
+        let probe_w = (BUBBLE_ATTACHED_WIDTH_LOGICAL * fallback_scale).round() as i32;
+        let probe_cx = saved_x.saturating_add(probe_w / 2);
+        let probe_y = persisted.bubble_y.unwrap_or(0);
 
-        if is_position_visible_on_any_monitor(app, saved_x, saved_y, probe_w, probe_h) {
-            if persisted.top_attached {
-                let cx = saved_x + probe_w / 2;
-                let cy = saved_y + probe_h / 2;
-                if let Some(geo) = resolve_monitor_geometry_for_point(app, &bubble, cx, cy) {
-                    let att_w = (BUBBLE_ATTACHED_WIDTH_LOGICAL * geo.scale_factor).round() as i32;
-                    let att_h = (BUBBLE_ATTACHED_HEIGHT_LOGICAL * geo.scale_factor).round() as i32;
-                    let max_x =
-                        (geo.work_area.x + geo.work_area.width - att_w).max(geo.work_area.x);
-                    let target_x = saved_x.clamp(geo.work_area.x, max_x);
-                    let target_y = geo.work_area.y;
+        if let Some(geo) = resolve_top_monitor_geometry(app, &bubble, probe_cx, probe_y) {
+            let att_w = (BUBBLE_ATTACHED_WIDTH_LOGICAL * geo.scale_factor).round() as i32;
+            let att_h = (BUBBLE_ATTACHED_HEIGHT_LOGICAL * geo.scale_factor).round() as i32;
+            let (target_x, target_y) = clamp_top_position(
+                saved_x,
+                att_w,
+                geo.work_area.x,
+                geo.work_area.y,
+                geo.work_area.width,
+            );
 
-                    runtime.is_top_attached.store(true, Ordering::Release);
-                    runtime.is_island_expanded.store(false, Ordering::Release);
-                    runtime.is_island_collapsing.store(false, Ordering::Release);
-                    runtime.is_retracting.store(false, Ordering::Release);
-                    if let Ok(mut g) = runtime.island_compact_center_x.lock() {
-                        *g = Some(target_x + att_w / 2);
-                    }
-                    apply_bubble_rect(
-                        &bubble,
-                        &runtime,
-                        RectI32 {
-                            x: target_x,
-                            y: target_y,
-                            width: att_w,
-                            height: att_h,
-                        },
-                        geo.scale_factor,
-                    );
-                    let _ = store.save_bubble_placement(target_x, target_y, true);
-                    let _ = app.emit(
-                        "sanim://bubble-state",
-                        runtime.bubble_state_payload(false, false),
-                    );
-                    enforce_bubble_always_on_top(app);
-                    return;
-                }
-            } else {
-                let norm_w = (BUBBLE_NORMAL_WIDTH_LOGICAL * fallback_scale).round() as i32;
-                let norm_h = (BUBBLE_NORMAL_HEIGHT_LOGICAL * fallback_scale).round() as i32;
-                runtime.is_top_attached.store(false, Ordering::Release);
-                runtime.is_island_expanded.store(false, Ordering::Release);
-                runtime.is_island_collapsing.store(false, Ordering::Release);
-                runtime.is_retracting.store(false, Ordering::Release);
-                apply_bubble_rect(
-                    &bubble,
-                    &runtime,
-                    RectI32 {
-                        x: saved_x,
-                        y: saved_y,
-                        width: norm_w,
-                        height: norm_h,
-                    },
-                    fallback_scale,
-                );
-                enforce_bubble_always_on_top(app);
-                return;
-            }
+            runtime.record_compact_anchor(target_x, att_w);
+            apply_bubble_rect(
+                &bubble,
+                &runtime,
+                RectI32 {
+                    x: target_x,
+                    y: target_y,
+                    width: att_w,
+                    height: att_h,
+                },
+                geo.scale_factor,
+            );
+            let _ = store.save_bubble_placement(target_x, target_y, true);
+            let _ = app.emit("sanim://bubble-state", runtime.bubble_state_payload(false));
+            enforce_bubble_always_on_top(app);
+            return;
         }
     }
 
     let _ = reset_bubble_to_primary_default(app);
 }
 
-/// Moves `bubble_window` back to a safe `68x68` bottom-right coordinate on the primary monitor.
+/// Resets `bubble_window` to top-center on the primary monitor (or simply shows it on native Wayland).
 pub fn reset_bubble_to_primary_default(app: &AppHandle) -> Result<(), String> {
     let runtime = app.state::<WindowRuntimeState>();
-    runtime.cancel_active_snap();
-    runtime.is_top_attached.store(false, Ordering::Release);
     runtime.is_island_expanded.store(false, Ordering::Release);
     runtime.is_island_collapsing.store(false, Ordering::Release);
-    runtime.is_retracting.store(false, Ordering::Release);
     runtime.is_panel_open.store(false, Ordering::Release);
 
     if let Some(panel) = app.get_webview_window(PANEL_WINDOW_LABEL) {
@@ -1133,13 +936,13 @@ pub fn reset_bubble_to_primary_default(app: &AppHandle) -> Result<(), String> {
     enforce_bubble_always_on_top(app);
 
     if runtime.is_wayland_native {
-        let _ = app.emit(
-            "sanim://bubble-state",
-            runtime.bubble_state_payload(false, false),
-        );
+        runtime.is_top_attached.store(false, Ordering::Release);
+        let _ = app.emit("sanim://bubble-state", runtime.bubble_state_payload(false));
         let _ = app.emit("sanim://visibility-changed", VisibilityPayload { visible: true });
         return Ok(());
     }
+
+    runtime.is_top_attached.store(true, Ordering::Release);
 
     let monitor_geo = app
         .primary_monitor()
@@ -1150,54 +953,45 @@ pub fn reset_bubble_to_primary_default(app: &AppHandle) -> Result<(), String> {
 
     if let Some(geo) = monitor_geo {
         let scale = geo.scale_factor;
-        let bw = (BUBBLE_NORMAL_WIDTH_LOGICAL * scale).round() as i32;
-        let bh = (BUBBLE_NORMAL_HEIGHT_LOGICAL * scale).round() as i32;
+        let att_w = (BUBBLE_ATTACHED_WIDTH_LOGICAL * scale).round() as i32;
+        let att_h = (BUBBLE_ATTACHED_HEIGHT_LOGICAL * scale).round() as i32;
+        let (target_x, target_y) = top_center_position(
+            att_w,
+            geo.work_area.x,
+            geo.work_area.y,
+            geo.work_area.width,
+        );
 
-        let right_offset = (DEFAULT_RIGHT_OFFSET_LOGICAL_PX * scale).round() as i32;
-        let bottom_offset = (DEFAULT_BOTTOM_OFFSET_LOGICAL_PX * scale).round() as i32;
-
-        let target_x = (geo.work_area.x + geo.work_area.width - bw - right_offset)
-            .max(geo.work_area.x + 8);
-        let target_y = (geo.full_rect.y + geo.full_rect.height - bh - bottom_offset)
-            .min(
-                (geo.work_area.y + geo.work_area.height - bh - right_offset)
-                    .max(geo.work_area.y + 8),
-            )
-            .max(geo.work_area.y + 8);
-
+        runtime.record_compact_anchor(target_x, att_w);
         apply_bubble_rect(
             &bubble,
             &runtime,
             RectI32 {
                 x: target_x,
                 y: target_y,
-                width: bw,
-                height: bh,
+                width: att_w,
+                height: att_h,
             },
             scale,
         );
         let store = app.state::<StateStore>();
-        let _ = store.save_bubble_placement(target_x, target_y, false);
+        let _ = store.save_bubble_placement(target_x, target_y, true);
     }
 
     enforce_bubble_always_on_top(app);
-    let _ = app.emit(
-        "sanim://bubble-state",
-        runtime.bubble_state_payload(false, false),
-    );
+    let _ = app.emit("sanim://bubble-state", runtime.bubble_state_payload(false));
     let _ = app.emit("sanim://visibility-changed", VisibilityPayload { visible: true });
     Ok(())
 }
 
 pub fn toggle_sanim_visibility(app: &AppHandle) {
     let runtime = app.state::<WindowRuntimeState>();
-    runtime.cancel_active_snap();
 
     let currently_visible = runtime.is_sanim_visible.load(Ordering::Acquire);
     if currently_visible {
         runtime.is_sanim_visible.store(false, Ordering::Release);
         runtime.is_panel_open.store(false, Ordering::Release);
-        if runtime.is_top_attached.load(Ordering::Acquire)
+        if !runtime.is_wayland_native
             && (runtime.is_island_expanded.load(Ordering::Acquire)
                 || runtime.is_island_collapsing.load(Ordering::Acquire))
         {
@@ -1209,10 +1003,7 @@ pub fn toggle_sanim_visibility(app: &AppHandle) {
         if let Some(bubble) = app.get_webview_window(BUBBLE_WINDOW_LABEL) {
             let _ = bubble.hide();
         }
-        let _ = app.emit(
-            "sanim://bubble-state",
-            runtime.bubble_state_payload(false, false),
-        );
+        let _ = app.emit("sanim://bubble-state", runtime.bubble_state_payload(false));
         let _ = app.emit("sanim://visibility-changed", VisibilityPayload { visible: false });
     } else {
         runtime.is_sanim_visible.store(true, Ordering::Release);
@@ -1238,7 +1029,6 @@ pub fn open_panel(app: &AppHandle) -> Result<PanelOpenPayload, String> {
         });
     };
 
-    // Bump close generation so any pending close/collapse fallback timer is invalidated.
     runtime.close_generation.fetch_add(1, Ordering::AcqRel);
 
     let bubble = app
@@ -1248,9 +1038,8 @@ pub fn open_panel(app: &AppHandle) -> Result<PanelOpenPayload, String> {
         .get_webview_window(PANEL_WINDOW_LABEL)
         .ok_or_else(|| "panel_window not found".to_string())?;
 
-    // TOP-ATTACHED MODE: Expand `bubble_window` itself in place into the 648x348 2-column
-    // Dynamic Island BEFORE running the 280 ms tendril morph. Keep `panel_window` hidden.
-    if !runtime.is_wayland_native && runtime.is_top_attached.load(Ordering::Acquire) {
+    // TOP-ATTACHED MODE (X11/XWayland & Windows): Expand `bubble_window` in place.
+    if !runtime.is_wayland_native {
         let _ = panel.hide();
 
         if let Some((cur_rect, bubble_scale)) = get_bubble_rect(&bubble, &runtime) {
@@ -1264,15 +1053,12 @@ pub fn open_panel(app: &AppHandle) -> Result<PanelOpenPayload, String> {
                     .and_then(|g| *g)
                     .unwrap_or(cur_rect.x + cur_rect.width / 2)
             } else {
-                let cx = cur_rect.x + cur_rect.width / 2;
-                if let Ok(mut g) = runtime.island_compact_center_x.lock() {
-                    *g = Some(cx);
-                }
-                cx
+                runtime.record_compact_anchor(cur_rect.x, cur_rect.width);
+                cur_rect.x + cur_rect.width / 2
             };
 
             if let Some(geo) =
-                resolve_monitor_geometry_for_point(app, &bubble, compact_cx, cur_rect.y + 16)
+                resolve_top_monitor_geometry(app, &bubble, compact_cx, cur_rect.y + 16)
             {
                 let mon_scale = if geo.scale_factor > 0.0 {
                     geo.scale_factor
@@ -1289,8 +1075,6 @@ pub fn open_panel(app: &AppHandle) -> Result<PanelOpenPayload, String> {
                 runtime.is_island_collapsing.store(false, Ordering::Release);
                 runtime.is_panel_open.store(true, Ordering::Release);
 
-                // SAFEGUARD #1: Resize `bubble_window` to `648x348` FIRST before notifying React
-                // to run the 280 ms tendril-first expansion so zero frames are ever clipped.
                 apply_bubble_rect(&bubble, &runtime, island.rect, mon_scale);
             } else {
                 runtime.is_island_expanded.store(true, Ordering::Release);
@@ -1303,10 +1087,7 @@ pub fn open_panel(app: &AppHandle) -> Result<PanelOpenPayload, String> {
         enforce_bubble_always_on_top(app);
         let _ = bubble.set_focus();
 
-        let _ = app.emit(
-            "sanim://bubble-state",
-            runtime.bubble_state_payload(true, false),
-        );
+        let _ = app.emit("sanim://bubble-state", runtime.bubble_state_payload(true));
 
         return Ok(PanelOpenPayload {
             origin: PanelOrigin::TopLeft,
@@ -1314,50 +1095,10 @@ pub fn open_panel(app: &AppHandle) -> Result<PanelOpenPayload, String> {
         });
     }
 
-    // DETACHED MODE: Keep existing `360x600` portrait `panel_window` behavior intact.
+    // NATIVE WAYLAND MODE: Keep portrait `panel_window` behavior intact without positioning calls.
     runtime.is_island_expanded.store(false, Ordering::Release);
     runtime.is_island_collapsing.store(false, Ordering::Release);
-    let mut chosen_origin = PanelOrigin::BottomRight;
-
-    if !runtime.is_wayland_native {
-        if let Some((bubble_rect, bubble_scale)) = get_bubble_rect(&bubble, &runtime) {
-            let bx_center = bubble_rect.x + bubble_rect.width / 2;
-            let by_center = bubble_rect.y + bubble_rect.height / 2;
-
-            if let Some(geo) =
-                resolve_monitor_geometry_for_point(app, &bubble, bx_center, by_center)
-            {
-                let mon_scale = if geo.scale_factor > 0.0 {
-                    geo.scale_factor
-                } else {
-                    bubble_scale
-                };
-                let desired_pw = (PANEL_DEFAULT_WIDTH_LOGICAL * mon_scale).round() as i32;
-                let desired_ph = (PANEL_DEFAULT_HEIGHT_LOGICAL * mon_scale).round() as i32;
-
-                let placement = compute_unattached_panel_placement(
-                    bubble_rect,
-                    desired_pw,
-                    desired_ph,
-                    geo.work_area,
-                    mon_scale,
-                    true,
-                );
-
-                apply_window_rect(
-                    &panel,
-                    RectI32 {
-                        x: placement.x,
-                        y: placement.y,
-                        width: placement.width,
-                        height: placement.height,
-                    },
-                    mon_scale,
-                );
-                chosen_origin = placement.origin;
-            }
-        }
-    }
+    let chosen_origin = PanelOrigin::BottomRight;
 
     if let Ok(mut guard) = runtime.latest_origin.lock() {
         *guard = chosen_origin;
@@ -1371,10 +1112,7 @@ pub fn open_panel(app: &AppHandle) -> Result<PanelOpenPayload, String> {
     };
 
     let _ = app.emit("sanim://panel-open", payload.clone());
-    let _ = app.emit(
-        "sanim://bubble-state",
-        runtime.bubble_state_payload(true, false),
-    );
+    let _ = app.emit("sanim://bubble-state", runtime.bubble_state_payload(true));
 
     let _ = panel.show();
     enforce_panel_always_on_top(app);
@@ -1384,8 +1122,6 @@ pub fn open_panel(app: &AppHandle) -> Result<PanelOpenPayload, String> {
     Ok(payload)
 }
 
-/// Closes the panel/island because it lost focus (outside click). Remembers the moment so a bubble
-/// click that caused the blur is not misread as a request to re-open.
 pub fn close_panel_due_to_blur(app: &AppHandle) {
     let runtime = app.state::<WindowRuntimeState>();
     if runtime.is_panel_open.load(Ordering::Acquire) {
@@ -1394,8 +1130,6 @@ pub fn close_panel_due_to_blur(app: &AppHandle) {
     request_close_panel(app);
 }
 
-/// Initiates graceful panel exit (120 ms for detached `panel_window`, or 280 ms reverse tendril
-/// collapse for top-attached Dynamic Island inside `bubble_window`) with strict Rust fallback timers.
 pub fn request_close_panel(app: &AppHandle) {
     let runtime = app.state::<WindowRuntimeState>();
     if !runtime.is_panel_open.swap(false, Ordering::AcqRel) {
@@ -1404,15 +1138,9 @@ pub fn request_close_panel(app: &AppHandle) {
 
     let gen = runtime.close_generation.fetch_add(1, Ordering::AcqRel) + 1;
 
-    if !runtime.is_wayland_native
-        && runtime.is_top_attached.load(Ordering::Acquire)
-        && runtime.is_island_expanded.load(Ordering::Acquire)
-    {
+    if !runtime.is_wayland_native && runtime.is_island_expanded.load(Ordering::Acquire) {
         runtime.is_island_collapsing.store(true, Ordering::Release);
-        let _ = app.emit(
-            "sanim://bubble-state",
-            runtime.bubble_state_payload(false, false),
-        );
+        let _ = app.emit("sanim://bubble-state", runtime.bubble_state_payload(false));
         enforce_bubble_always_on_top(app);
 
         let app_clone = app.clone();
@@ -1429,10 +1157,7 @@ pub fn request_close_panel(app: &AppHandle) {
     }
 
     let _ = app.emit("sanim://panel-closing", ());
-    let _ = app.emit(
-        "sanim://bubble-state",
-        runtime.bubble_state_payload(false, false),
-    );
+    let _ = app.emit("sanim://bubble-state", runtime.bubble_state_payload(false));
     enforce_bubble_always_on_top(app);
 
     let app_clone = app.clone();
@@ -1458,7 +1183,7 @@ pub fn confirm_collapse_top_island(app: AppHandle) {
 #[tauri::command]
 pub fn get_bubble_shell_state(app: AppHandle) -> BubbleStatePayload {
     let runtime = app.state::<WindowRuntimeState>();
-    runtime.bubble_state_payload(runtime.is_panel_open.load(Ordering::Acquire), false)
+    runtime.bubble_state_payload(runtime.is_panel_open.load(Ordering::Acquire))
 }
 
 #[tauri::command]
@@ -1469,10 +1194,10 @@ pub fn get_panel_shell_state(app: AppHandle) -> PanelShellSnapshot {
         .lock()
         .map(|g| *g)
         .unwrap_or_default();
-    let is_detached_open = runtime.is_panel_open.load(Ordering::Acquire)
-        && (!runtime.is_top_attached.load(Ordering::Acquire) || runtime.is_wayland_native);
+    let is_wayland_panel_open =
+        runtime.is_wayland_native && runtime.is_panel_open.load(Ordering::Acquire);
     PanelShellSnapshot {
-        is_open: is_detached_open,
+        is_open: is_wayland_panel_open,
         is_pinned: runtime.is_panel_pinned.load(Ordering::Acquire),
         origin,
         is_wayland: runtime.is_wayland_native,
@@ -1480,367 +1205,103 @@ pub fn get_panel_shell_state(app: AppHandle) -> PanelShellSnapshot {
 }
 
 #[tauri::command]
-pub fn begin_bubble_pointer(app: AppHandle, reduced_motion: Option<bool>) {
+pub fn begin_bubble_pointer(app: AppHandle, _reduced_motion: Option<bool>) {
     let runtime = app.state::<WindowRuntimeState>();
     runtime.bubble_pointer_active.store(true, Ordering::Release);
-
-    // Do not start window dragging while the 648x348 Top Dynamic Island is expanded or collapsing.
-    if runtime.is_top_attached.load(Ordering::Acquire)
-        && (runtime.is_island_expanded.load(Ordering::Acquire)
-            || runtime.is_island_collapsing.load(Ordering::Acquire))
-    {
-        return;
-    }
-
-    runtime.cancel_active_snap();
-    if runtime.is_retracting.swap(false, Ordering::AcqRel) {
-        if let Some(bubble) = app.get_webview_window(BUBBLE_WINDOW_LABEL) {
-            if let Some((rect, scale)) = get_bubble_rect(&bubble, &runtime) {
-                let (shrunk, _, _) = compute_shrunk_rect_and_drag_anchor(rect, 0.0, 0.0, scale);
-                apply_bubble_rect(&bubble, &runtime, shrunk, scale);
-            }
-        }
-        let _ = app.emit(
-            "sanim://bubble-state",
-            runtime.bubble_state_payload(runtime.is_panel_open.load(Ordering::Acquire), false),
-        );
-    }
 
     if runtime.is_wayland_native {
         return;
     }
 
+    if runtime.is_island_expanded.load(Ordering::Acquire)
+        || runtime.is_island_collapsing.load(Ordering::Acquire)
+    {
+        return;
+    }
+
     if let Some(bubble) = app.get_webview_window(BUBBLE_WINDOW_LABEL) {
         if let Some((rect, scale)) = get_bubble_rect(&bubble, &runtime) {
-            let mode = if runtime.is_top_attached.load(Ordering::Acquire) {
-                let cx = rect.x + rect.width / 2;
-                let cy = rect.y + rect.height / 2;
-                let work_area = resolve_monitor_geometry_for_point(&app, &bubble, cx, cy)
-                    .map(|g| g.work_area)
-                    .unwrap_or(RectI32 {
-                        x: rect.x - 400,
-                        y: rect.y,
-                        width: 1920,
-                        height: 1080,
-                    });
-                DragMode::TopTethered { work_area }
-            } else {
-                DragMode::FreeNormal
-            };
-
             if let Ok(mut guard) = runtime.drag_anchor.lock() {
                 *guard = Some(DragAnchor {
                     start_win_x: rect.x,
                     start_win_y: rect.y,
-                    latest_delta_x: 0.0,
-                    latest_delta_y: 0.0,
-                    delta_x_at_snap: 0.0,
+                    start_win_w: rect.width,
                     scale_factor: scale,
-                    reduced_motion: reduced_motion.unwrap_or(false),
-                    mode,
                 });
             }
         }
     }
 }
 
-fn spawn_detach_retract_and_shrink(
-    app: AppHandle,
-    snap_gen: u64,
-    work_area: RectI32,
-    clamped_x_at_snap: i32,
-    delta_x_at_snap: f64,
-    reduced_motion: bool,
-) {
-    let runtime = app.state::<WindowRuntimeState>();
-
-    if reduced_motion {
-        runtime.is_retracting.store(false, Ordering::Release);
-        if let Some(bubble) = app.get_webview_window(BUBBLE_WINDOW_LABEL) {
-            let scale = bubble
-                .scale_factor()
-                .ok()
-                .filter(|s| *s > 0.0)
-                .unwrap_or(1.0);
-            let (latest_dx, latest_dy, pointer_held) = runtime
-                .drag_anchor
-                .lock()
-                .ok()
-                .and_then(|g| *g)
-                .map(|a| (a.latest_delta_x, a.latest_delta_y, true))
-                .unwrap_or((delta_x_at_snap, DETACH_SNAP_PULL_LOGICAL_PX, false));
-
-            let att_w = (BUBBLE_ATTACHED_WIDTH_LOGICAL * scale).round() as i32;
-            let att_h = (BUBBLE_ATTACHED_HEIGHT_LOGICAL * scale).round() as i32;
-            let cur_x =
-                clamped_x_at_snap + ((latest_dx - delta_x_at_snap) * scale).round() as i32;
-            let cur_y = work_area.y
-                + ((latest_dy - DETACH_SNAP_PULL_LOGICAL_PX + DETACH_RECOIL_WIN_SHIFT_LOGICAL_PX)
-                    * scale)
-                    .round() as i32;
-
-            let (shrunk, new_start_x, new_start_y) = compute_shrunk_rect_and_drag_anchor(
-                RectI32 {
-                    x: cur_x,
-                    y: cur_y,
-                    width: att_w,
-                    height: att_h,
-                },
-                latest_dx,
-                latest_dy,
-                scale,
-            );
-
-            if pointer_held {
-                if let Ok(mut guard) = runtime.drag_anchor.lock() {
-                    if let Some(anchor) = guard.as_mut() {
-                        anchor.start_win_x = new_start_x;
-                        anchor.start_win_y = new_start_y;
-                        anchor.scale_factor = scale;
-                        anchor.mode = DragMode::FreeNormal;
-                    }
-                }
-            } else {
-                let store = app.state::<StateStore>();
-                let _ = store.save_bubble_placement(shrunk.x, shrunk.y, false);
-            }
-
-            apply_bubble_rect(&bubble, &runtime, shrunk, scale);
-        }
-
-        let _ = app.emit(
-            "sanim://bubble-state",
-            runtime.bubble_state_payload(runtime.is_panel_open.load(Ordering::Acquire), false),
-        );
-        return;
-    }
-
-    let app_clone = app.clone();
-    let handle = tauri::async_runtime::spawn(async move {
-        let started = Instant::now();
-        let total = Duration::from_millis(DETACH_RETRACT_DURATION_MS);
-        let mut ticker = tokio::time::interval(Duration::from_millis(SNAP_FRAME_MS));
-        let mut last_dx = delta_x_at_snap;
-        let mut last_dy = DETACH_SNAP_PULL_LOGICAL_PX;
-
-        loop {
-            ticker.tick().await;
-            let state = app_clone.state::<WindowRuntimeState>();
-            if state.snap_generation.load(Ordering::Acquire) != snap_gen {
-                return;
-            }
-
-            if let Some(anchor) = state.drag_anchor.lock().ok().and_then(|g| *g) {
-                last_dx = anchor.latest_delta_x;
-                last_dy = anchor.latest_delta_y;
-            }
-
-            let elapsed = started.elapsed();
-            let t = (elapsed.as_secs_f64() / total.as_secs_f64()).min(1.0);
-            let eased = ease_out_cubic(t);
-
-            if let Some(bubble) = app_clone.get_webview_window(BUBBLE_WINDOW_LABEL) {
-                let scale = bubble
-                    .scale_factor()
-                    .ok()
-                    .filter(|s| *s > 0.0)
-                    .unwrap_or(1.0);
-                let cur_x =
-                    clamped_x_at_snap + ((last_dx - delta_x_at_snap) * scale).round() as i32;
-                let cur_y = work_area.y
-                    + ((last_dy - DETACH_SNAP_PULL_LOGICAL_PX
-                        + DETACH_RECOIL_WIN_SHIFT_LOGICAL_PX * eased)
-                        * scale)
-                        .round() as i32;
-
-                if t < 1.0 {
-                    apply_bubble_position_only(&bubble, &state, cur_x, cur_y);
-                } else {
-                    let att_w = (BUBBLE_ATTACHED_WIDTH_LOGICAL * scale).round() as i32;
-                    let att_h = (BUBBLE_ATTACHED_HEIGHT_LOGICAL * scale).round() as i32;
-                    let (shrunk, new_start_x, new_start_y) = compute_shrunk_rect_and_drag_anchor(
-                        RectI32 {
-                            x: cur_x,
-                            y: cur_y,
-                            width: att_w,
-                            height: att_h,
-                        },
-                        last_dx,
-                        last_dy,
-                        scale,
-                    );
-
-                    state.is_retracting.store(false, Ordering::Release);
-
-                    let mut still_dragging = false;
-                    if let Ok(mut guard) = state.drag_anchor.lock() {
-                        if let Some(anchor) = guard.as_mut() {
-                            anchor.start_win_x = new_start_x;
-                            anchor.start_win_y = new_start_y;
-                            anchor.scale_factor = scale;
-                            anchor.mode = DragMode::FreeNormal;
-                            still_dragging = true;
-                        }
-                    }
-
-                    apply_bubble_rect(&bubble, &state, shrunk, scale);
-
-                    let _ = app_clone.emit(
-                        "sanim://bubble-state",
-                        state.bubble_state_payload(
-                            state.is_panel_open.load(Ordering::Acquire),
-                            false,
-                        ),
-                    );
-
-                    if !still_dragging {
-                        finalize_detached_release(&app_clone, shrunk, scale);
-                    }
-                    break;
-                }
-            } else {
-                break;
-            }
-        }
-    });
-
-    runtime.store_snap_handle(handle);
-}
-
 #[tauri::command]
 pub fn update_bubble_drag(app: AppHandle, delta_x: f64, delta_y: f64) -> BubbleDragStatus {
     let runtime = app.state::<WindowRuntimeState>();
 
-    // Never drag while expanded Top Island is open.
-    if runtime.is_top_attached.load(Ordering::Acquire)
-        && (runtime.is_island_expanded.load(Ordering::Acquire)
-            || runtime.is_island_collapsing.load(Ordering::Acquire))
-    {
-        return BubbleDragStatus {
-            is_top_attached: true,
-            is_retracting: false,
-            stretch_pull_px: 0.0,
-            stretch_lean_px: 0.0,
-        };
-    }
-
-    // Close unpinned detached panel smoothly when the user starts dragging the detached bubble.
-    if !runtime.is_top_attached.load(Ordering::Acquire)
-        && runtime.is_panel_open.load(Ordering::Acquire)
-        && !runtime.is_panel_pinned.load(Ordering::Acquire)
-    {
-        request_close_panel(&app);
-    }
-
     if runtime.is_wayland_native {
         return BubbleDragStatus {
             is_top_attached: false,
-            is_retracting: false,
-            stretch_pull_px: 0.0,
-            stretch_lean_px: 0.0,
+        };
+    }
+
+    if runtime.is_island_expanded.load(Ordering::Acquire)
+        || runtime.is_island_collapsing.load(Ordering::Acquire)
+    {
+        return BubbleDragStatus {
+            is_top_attached: true,
         };
     }
 
     let Some(bubble) = app.get_webview_window(BUBBLE_WINDOW_LABEL) else {
         return BubbleDragStatus {
-            is_top_attached: runtime.is_top_attached.load(Ordering::Acquire),
-            is_retracting: runtime.is_retracting.load(Ordering::Acquire),
-            stretch_pull_px: 0.0,
-            stretch_lean_px: 0.0,
+            is_top_attached: true,
         };
     };
 
-    let mut trigger_detach: Option<(RectI32, i32, f64, bool)> = None;
-    let mut move_target: Option<(i32, i32)> = None;
-    let mut status = BubbleDragStatus {
-        is_top_attached: runtime.is_top_attached.load(Ordering::Acquire),
-        is_retracting: runtime.is_retracting.load(Ordering::Acquire),
-        stretch_pull_px: 0.0,
-        stretch_lean_px: 0.0,
-    };
+    let anchor_opt = runtime.drag_anchor.lock().ok().and_then(|g| *g);
+    if let Some(anchor) = anchor_opt {
+        let raw_x = anchor.start_win_x + (delta_x * anchor.scale_factor).round() as i32;
+        let raw_y = anchor.start_win_y + (delta_y * anchor.scale_factor).round() as i32;
+        let probe_cx = raw_x.saturating_add(anchor.start_win_w / 2);
 
-    if let Ok(mut guard) = runtime.drag_anchor.lock() {
-        if let Some(anchor) = guard.as_mut() {
-            let scale = bubble
-                .scale_factor()
+        if let Some(geo) = resolve_top_monitor_geometry(&app, &bubble, probe_cx, raw_y) {
+            let win_w = (BUBBLE_ATTACHED_WIDTH_LOGICAL * geo.scale_factor).round() as i32;
+            let win_h = (BUBBLE_ATTACHED_HEIGHT_LOGICAL * geo.scale_factor).round() as i32;
+            let (target_x, target_y) = clamp_top_position(
+                raw_x,
+                win_w,
+                geo.work_area.x,
+                geo.work_area.y,
+                geo.work_area.width,
+            );
+
+            runtime.record_compact_anchor(target_x, win_w);
+            let cur_size = runtime
+                .last_bubble_rect
+                .lock()
                 .ok()
-                .filter(|s| *s > 0.0)
-                .unwrap_or(anchor.scale_factor);
-            anchor.latest_delta_x = delta_x;
-            anchor.latest_delta_y = delta_y;
-
-            match anchor.mode {
-                DragMode::FreeNormal => {
-                    let next_x = anchor.start_win_x + (delta_x * scale).round() as i32;
-                    let next_y = anchor.start_win_y + (delta_y * scale).round() as i32;
-                    move_target = Some((next_x, next_y));
-                    status.is_top_attached = false;
-                    status.is_retracting = false;
-                }
-                DragMode::TopTethered { work_area } => {
-                    let att_w = (BUBBLE_ATTACHED_WIDTH_LOGICAL * scale).round() as i32;
-                    let max_x = (work_area.x + work_area.width - att_w).max(work_area.x);
-                    let raw_x = anchor.start_win_x + (delta_x * scale).round() as i32;
-                    let clamped_x = raw_x.clamp(work_area.x, max_x);
-
-                    if delta_y >= DETACH_SNAP_PULL_LOGICAL_PX {
-                        runtime.is_top_attached.store(false, Ordering::Release);
-                        runtime.is_island_expanded.store(false, Ordering::Release);
-                        runtime.is_island_collapsing.store(false, Ordering::Release);
-                        runtime.is_retracting.store(true, Ordering::Release);
-                        anchor.delta_x_at_snap = delta_x;
-                        anchor.mode = DragMode::Retracting {
-                            work_area,
-                            clamped_x_at_snap: clamped_x,
-                        };
-                        trigger_detach =
-                            Some((work_area, clamped_x, delta_x, anchor.reduced_motion));
-                        status.is_top_attached = false;
-                        status.is_retracting = !anchor.reduced_motion;
-                    } else {
-                        move_target = Some((clamped_x, work_area.y));
-                        if let Ok(mut g) = runtime.island_compact_center_x.lock() {
-                            *g = Some(clamped_x + att_w / 2);
-                        }
-                        let pull_ratio =
-                            (delta_y.max(0.0) / DETACH_SNAP_PULL_LOGICAL_PX).clamp(0.0, 1.0);
-                        let eased_pull = 1.0 - (1.0 - pull_ratio).powf(1.35);
-                        status.is_top_attached = true;
-                        status.is_retracting = false;
-                        status.stretch_pull_px = eased_pull * MAX_VISUAL_STRETCH_LOGICAL_PX;
-                        status.stretch_lean_px =
-                            ((raw_x - clamped_x) as f64 / scale).clamp(-16.0, 16.0);
-                    }
-                }
-                DragMode::Retracting { .. } => {
-                    status.is_top_attached = false;
-                    status.is_retracting = true;
-                }
+                .and_then(|g| *g)
+                .map(|r| (r.width, r.height));
+            if cur_size == Some((win_w, win_h)) {
+                apply_bubble_position_only(&bubble, &runtime, target_x, target_y);
+            } else {
+                apply_bubble_rect(
+                    &bubble,
+                    &runtime,
+                    RectI32 {
+                        x: target_x,
+                        y: target_y,
+                        width: win_w,
+                        height: win_h,
+                    },
+                    geo.scale_factor,
+                );
             }
         }
     }
 
-    if let Some((nx, ny)) = move_target {
-        apply_bubble_position_only(&bubble, &runtime, nx, ny);
+    BubbleDragStatus {
+        is_top_attached: true,
     }
-
-    if let Some((work_area, clamped_x, dx_at_snap, reduced_motion)) = trigger_detach {
-        let snap_gen = runtime.cancel_active_snap();
-        let _ = app.emit(
-            "sanim://bubble-state",
-            runtime.bubble_state_payload(runtime.is_panel_open.load(Ordering::Acquire), false),
-        );
-        spawn_detach_retract_and_shrink(
-            app,
-            snap_gen,
-            work_area,
-            clamped_x,
-            dx_at_snap,
-            reduced_motion,
-        );
-    }
-
-    status
 }
 
 #[tauri::command]
@@ -1861,169 +1322,20 @@ pub fn start_wayland_bubble_drag(app: AppHandle) {
     }
 }
 
-fn finalize_detached_release(app: &AppHandle, bubble_rect: RectI32, fallback_scale: f64) {
-    let runtime = app.state::<WindowRuntimeState>();
-    let Some(bubble) = app.get_webview_window(BUBBLE_WINDOW_LABEL) else {
-        return;
-    };
-
-    let bx_center = bubble_rect.x + bubble_rect.width / 2;
-    let by_center = bubble_rect.y + bubble_rect.height / 2;
-    let Some(geo) = resolve_monitor_geometry_for_point(app, &bubble, bx_center, by_center) else {
-        let store = app.state::<StateStore>();
-        let _ = store.save_bubble_placement(bubble_rect.x, bubble_rect.y, false);
-        return;
-    };
-
-    let effective_scale = if geo.scale_factor > 0.0 {
-        geo.scale_factor
-    } else {
-        fallback_scale
-    };
-
-    match compute_snap_target(bubble_rect, geo.work_area, effective_scale) {
-        Some(SnapTarget::TopAttach(target_rect)) => {
-            let snap_gen = runtime.cancel_active_snap();
-            let start_x = bubble_rect.x;
-            let start_y = bubble_rect.y;
-            let travel_target_x = target_rect.x + (target_rect.width - bubble_rect.width) / 2;
-            let travel_target_y = target_rect.y;
-            let dist_y = (start_y - travel_target_y).abs();
-            let app_clone = app.clone();
-
-            let join_handle = tauri::async_runtime::spawn(async move {
-                if dist_y > (4.0 * effective_scale).round() as i32 {
-                    let started = Instant::now();
-                    let total = Duration::from_millis(TOP_ATTACH_TRAVEL_MS);
-                    let mut ticker = tokio::time::interval(Duration::from_millis(SNAP_FRAME_MS));
-
-                    loop {
-                        ticker.tick().await;
-                        let state = app_clone.state::<WindowRuntimeState>();
-                        if state.snap_generation.load(Ordering::Acquire) != snap_gen {
-                            return;
-                        }
-
-                        let elapsed = started.elapsed();
-                        let t = (elapsed.as_secs_f64() / total.as_secs_f64()).min(1.0);
-                        let eased = ease_out_cubic(t);
-
-                        let cur_x =
-                            start_x + ((travel_target_x - start_x) as f64 * eased).round() as i32;
-                        let cur_y =
-                            start_y + ((travel_target_y - start_y) as f64 * eased).round() as i32;
-
-                        if t >= 1.0 {
-                            break;
-                        }
-                        if let Some(win) = app_clone.get_webview_window(BUBBLE_WINDOW_LABEL) {
-                            apply_bubble_position_only(&win, &state, cur_x, cur_y);
-                        }
-                    }
-                }
-
-                let state = app_clone.state::<WindowRuntimeState>();
-                if state.snap_generation.load(Ordering::Acquire) != snap_gen {
-                    return;
-                }
-
-                // If detached portrait panel was pinned open while dragging up to top attach,
-                // hide the separate portrait panel before switching into top-attached compact state.
-                if state.is_panel_open.swap(false, Ordering::AcqRel) {
-                    if let Some(panel) = app_clone.get_webview_window(PANEL_WINDOW_LABEL) {
-                        let _ = panel.hide();
-                    }
-                }
-
-                state.is_top_attached.store(true, Ordering::Release);
-                state.is_island_expanded.store(false, Ordering::Release);
-                state.is_island_collapsing.store(false, Ordering::Release);
-                state.is_retracting.store(false, Ordering::Release);
-                if let Ok(mut g) = state.island_compact_center_x.lock() {
-                    *g = Some(target_rect.x + target_rect.width / 2);
-                }
-                if let Some(win) = app_clone.get_webview_window(BUBBLE_WINDOW_LABEL) {
-                    apply_bubble_rect(&win, &state, target_rect, effective_scale);
-                }
-                enforce_bubble_always_on_top(&app_clone);
-
-                let store = app_clone.state::<StateStore>();
-                let _ = store.save_bubble_placement(target_rect.x, target_rect.y, true);
-                let _ = app_clone.emit(
-                    "sanim://bubble-state",
-                    state.bubble_state_payload(false, true),
-                );
-            });
-
-            runtime.store_snap_handle(join_handle);
-        }
-        Some(SnapTarget::Side {
-            x: target_x,
-            y: target_y,
-        }) => {
-            let snap_gen = runtime.cancel_active_snap();
-            let start_x = bubble_rect.x;
-            let start_y = bubble_rect.y;
-            let app_clone = app.clone();
-
-            let join_handle = tauri::async_runtime::spawn(async move {
-                let started = Instant::now();
-                let total = Duration::from_millis(SNAP_DURATION_MS);
-                let mut ticker = tokio::time::interval(Duration::from_millis(SNAP_FRAME_MS));
-
-                loop {
-                    ticker.tick().await;
-                    let state = app_clone.state::<WindowRuntimeState>();
-                    if state.snap_generation.load(Ordering::Acquire) != snap_gen {
-                        return;
-                    }
-
-                    let elapsed = started.elapsed();
-                    let t = (elapsed.as_secs_f64() / total.as_secs_f64()).min(1.0);
-                    let eased = ease_out_cubic(t);
-
-                    let cur_x = start_x + ((target_x - start_x) as f64 * eased).round() as i32;
-                    let cur_y = start_y + ((target_y - start_y) as f64 * eased).round() as i32;
-
-                    if let Some(win) = app_clone.get_webview_window(BUBBLE_WINDOW_LABEL) {
-                        apply_bubble_position_only(&win, &state, cur_x, cur_y);
-                    }
-
-                    if t >= 1.0 {
-                        break;
-                    }
-                }
-
-                let state = app_clone.state::<WindowRuntimeState>();
-                if state.snap_generation.load(Ordering::Acquire) == snap_gen {
-                    let store = app_clone.state::<StateStore>();
-                    let _ = store.save_bubble_placement(target_x, target_y, false);
-                }
-            });
-
-            runtime.store_snap_handle(join_handle);
-        }
-        None => {
-            let store = app.state::<StateStore>();
-            let _ = store.save_bubble_placement(bubble_rect.x, bubble_rect.y, false);
-        }
-    }
-}
-
 #[tauri::command]
 pub fn end_bubble_pointer(app: AppHandle, did_drag: bool) {
     let runtime = app.state::<WindowRuntimeState>();
     runtime.bubble_pointer_active.store(false, Ordering::Release);
 
-    let ended_anchor = runtime.drag_anchor.lock().ok().and_then(|mut g| g.take());
+    if let Ok(mut guard) = runtime.drag_anchor.lock() {
+        *guard = None;
+    }
 
     if !did_drag {
-        // Strict <= 5px click: toggle Dynamic Island (if top-attached) or portrait panel (if detached).
+        // Strict <= 5px click: toggle expanded top panel (or portrait panel on native Wayland).
         if runtime.is_panel_open.load(Ordering::Acquire) {
             request_close_panel(&app);
-        } else if runtime.was_closed_by_blur_recently() {
-            // Avoid close-then-reopen flicker race after outside-click blur.
-        } else {
+        } else if !runtime.was_closed_by_blur_recently() {
             let _ = open_panel(&app);
         }
         return;
@@ -2034,45 +1346,51 @@ pub fn end_bubble_pointer(app: AppHandle, did_drag: bool) {
         return;
     }
 
-    if runtime.is_retracting.load(Ordering::Acquire) {
-        return;
-    }
-
     let Some(bubble) = app.get_webview_window(BUBBLE_WINDOW_LABEL) else {
         return;
     };
-    let Some((bubble_rect, scale)) = get_bubble_rect(&bubble, &runtime) else {
+    let Some((bubble_rect, fallback_scale)) = get_bubble_rect(&bubble, &runtime) else {
         return;
     };
 
-    if runtime.is_top_attached.load(Ordering::Acquire) {
-        if let Some(DragAnchor {
-            mode: DragMode::TopTethered { work_area },
-            ..
-        }) = ended_anchor
-        {
-            let max_x = (work_area.x + work_area.width - bubble_rect.width).max(work_area.x);
-            let clamped_x = bubble_rect.x.clamp(work_area.x, max_x);
-            let target_rect = RectI32 {
-                x: clamped_x,
-                y: work_area.y,
-                width: bubble_rect.width,
-                height: bubble_rect.height,
-            };
-            if let Ok(mut g) = runtime.island_compact_center_x.lock() {
-                *g = Some(target_rect.x + target_rect.width / 2);
-            }
-            apply_bubble_position_only(&bubble, &runtime, target_rect.x, target_rect.y);
-            let store = app.state::<StateStore>();
-            let _ = store.save_bubble_placement(target_rect.x, target_rect.y, true);
+    let probe_cx = bubble_rect.x + bubble_rect.width / 2;
+    if let Some(geo) = resolve_top_monitor_geometry(&app, &bubble, probe_cx, bubble_rect.y) {
+        let eff_scale = if geo.scale_factor > 0.0 {
+            geo.scale_factor
         } else {
-            let store = app.state::<StateStore>();
-            let _ = store.save_bubble_placement(bubble_rect.x, bubble_rect.y, true);
+            fallback_scale
+        };
+        let win_w = (BUBBLE_ATTACHED_WIDTH_LOGICAL * eff_scale).round() as i32;
+        let win_h = (BUBBLE_ATTACHED_HEIGHT_LOGICAL * eff_scale).round() as i32;
+        let (target_x, target_y) = clamp_top_position(
+            bubble_rect.x,
+            win_w,
+            geo.work_area.x,
+            geo.work_area.y,
+            geo.work_area.width,
+        );
+        runtime.record_compact_anchor(target_x, win_w);
+        if bubble_rect.width == win_w && bubble_rect.height == win_h {
+            apply_bubble_position_only(&bubble, &runtime, target_x, target_y);
+        } else {
+            apply_bubble_rect(
+                &bubble,
+                &runtime,
+                RectI32 {
+                    x: target_x,
+                    y: target_y,
+                    width: win_w,
+                    height: win_h,
+                },
+                eff_scale,
+            );
         }
-        return;
+        let store = app.state::<StateStore>();
+        let _ = store.save_bubble_placement(target_x, target_y, true);
+    } else {
+        let store = app.state::<StateStore>();
+        let _ = store.save_bubble_placement(bubble_rect.x, bubble_rect.y, true);
     }
-
-    finalize_detached_release(&app, bubble_rect, scale);
 }
 
 #[tauri::command]
@@ -2107,38 +1425,29 @@ pub fn confirm_hide_panel(app: AppHandle) {
 pub fn set_panel_pinned(app: AppHandle, pinned: bool) -> Result<bool, String> {
     let runtime = app.state::<WindowRuntimeState>();
     runtime.is_panel_pinned.store(pinned, Ordering::Release);
-    if pinned && runtime.is_panel_open.load(Ordering::Acquire) {
-        if !runtime.is_top_attached.load(Ordering::Acquire) {
-            enforce_panel_always_on_top(&app);
-        }
+    if pinned && runtime.is_panel_open.load(Ordering::Acquire) && runtime.is_wayland_native {
+        enforce_panel_always_on_top(&app);
     }
     enforce_bubble_always_on_top(&app);
     let _ = app.emit(
         "sanim://bubble-state",
-        runtime.bubble_state_payload(runtime.is_panel_open.load(Ordering::Acquire), false),
+        runtime.bubble_state_payload(runtime.is_panel_open.load(Ordering::Acquire)),
     );
     let store = app.state::<StateStore>();
     let _ = store.save_panel_pinned(pinned);
     Ok(pinned)
 }
 
-/// Emits `"sanim://mascot-success"` to trigger the 900ms spring-pop checkmark (`✓`)
-/// on `bubble_window` after snippet copies or screenshot captures.
 pub fn emit_mascot_success(app: &AppHandle) {
     let _ = app.emit("sanim://mascot-success", ());
 }
 
-/// Guards outside-click blur auto-collapse while native OS dialogs (file/folder pickers or
-/// `<input type="color">` color modals) are active, refocusing the active open surface on close.
 #[tauri::command]
 pub fn set_dialog_guard(app: AppHandle, active: bool) {
     let runtime = app.state::<WindowRuntimeState>();
     runtime.dialog_open.store(active, Ordering::Release);
     if !active && runtime.is_panel_open.load(Ordering::Acquire) {
-        if !runtime.is_wayland_native
-            && runtime.is_top_attached.load(Ordering::Acquire)
-            && runtime.is_island_expanded.load(Ordering::Acquire)
-        {
+        if !runtime.is_wayland_native && runtime.is_island_expanded.load(Ordering::Acquire) {
             if let Some(bubble) = app.get_webview_window(BUBBLE_WINDOW_LABEL) {
                 let _ = bubble.set_focus();
             }
@@ -2151,6 +1460,108 @@ pub fn set_dialog_guard(app: AppHandle, active: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_clamp_top_position_locks_y_and_clamps_x_within_work_area() {
+        // Inside work area: x preserved, y locked to area_y
+        assert_eq!(clamp_top_position(500, 360, 0, 44, 1920), (500, 44));
+
+        // Dragged past left edge: clamps to area_x
+        assert_eq!(clamp_top_position(-150, 360, 0, 44, 1920), (0, 44));
+
+        // Dragged past right edge: clamps to area_x + area_w - win_w
+        assert_eq!(clamp_top_position(1800, 360, 0, 44, 1920), (1560, 44));
+
+        // Secondary monitor with negative x and different top bar y, plus off-screen saved x
+        assert_eq!(clamp_top_position(-2100, 360, -1920, 28, 1920), (-1920, 28));
+        assert_eq!(clamp_top_position(2400, 360, -1920, 28, 1920), (-360, 28));
+
+        // Degenerate narrow work area smaller than win_w does not panic
+        assert_eq!(clamp_top_position(50, 360, 10, 32, 200), (10, 32));
+    }
+
+    #[test]
+    fn test_top_center_position_for_tray_reset_and_first_run() {
+        assert_eq!(top_center_position(360, 0, 44, 1920), (780, 44));
+        assert_eq!(top_center_position(360, 1920, 0, 2560), (1920 + 1100, 0));
+    }
+
+    #[test]
+    fn test_multi_monitor_drag_clamps_outer_edges_and_follows_target_work_area_top() {
+        let mon_left = MonitorGeometry {
+            full_rect: RectI32 {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1080,
+            },
+            work_area: RectI32 {
+                x: 0,
+                y: 44,
+                width: 1920,
+                height: 1036,
+            },
+            scale_factor: 1.0,
+        };
+        let mon_right = MonitorGeometry {
+            full_rect: RectI32 {
+                x: 1920,
+                y: 120,
+                width: 1920,
+                height: 1080,
+            },
+            work_area: RectI32 {
+                x: 1920,
+                y: 152,
+                width: 1920,
+                height: 1048,
+            },
+            scale_factor: 1.0,
+        };
+        let monitors = [mon_left, mon_right];
+
+        // Dragging past left outer edge stays on mon_left and clamps x to 0, y to 44
+        let chosen_left = select_monitor_for_top_drag(&monitors, -300, 44).unwrap();
+        assert_eq!(chosen_left, mon_left);
+        assert_eq!(
+            clamp_top_position(
+                -480,
+                360,
+                chosen_left.work_area.x,
+                chosen_left.work_area.y,
+                chosen_left.work_area.width
+            ),
+            (0, 44)
+        );
+
+        // Sliding horizontally onto vertically-offset mon_right switches y to mon_right.work_area.y (152)
+        let chosen_right = select_monitor_for_top_drag(&monitors, 2100, 44).unwrap();
+        assert_eq!(chosen_right, mon_right);
+        assert_eq!(
+            clamp_top_position(
+                1950,
+                360,
+                chosen_right.work_area.x,
+                chosen_right.work_area.y,
+                chosen_right.work_area.width
+            ),
+            (1950, 152)
+        );
+
+        // Dragging past right outer edge stays fully on mon_right
+        let chosen_far_right = select_monitor_for_top_drag(&monitors, 4200, 152).unwrap();
+        assert_eq!(chosen_far_right, mon_right);
+        assert_eq!(
+            clamp_top_position(
+                4100,
+                360,
+                chosen_far_right.work_area.x,
+                chosen_far_right.work_area.y,
+                chosen_far_right.work_area.width
+            ),
+            (1920 + 1920 - 360, 152)
+        );
+    }
 
     #[test]
     fn test_blur_close_grace_window_prevents_reopen_race() {
@@ -2167,215 +1578,27 @@ mod tests {
     }
 
     #[test]
-    fn test_magnetic_edge_snap_left_and_right_48px_threshold() {
-        let mon = RectI32 {
-            x: 0,
-            y: 0,
-            width: 1920,
-            height: 1080,
-        };
-
-        let near_left = RectI32 {
-            x: 42,
-            y: 500,
-            width: 68,
-            height: 68,
-        };
-        assert_eq!(
-            compute_magnetic_snap_target(near_left, mon, 1.0),
-            Some((4, 500))
-        );
-
-        let center = RectI32 {
-            x: 400,
-            y: 500,
-            width: 68,
-            height: 68,
-        };
-        assert_eq!(compute_magnetic_snap_target(center, mon, 1.0), None);
-
-        let near_right = RectI32 {
-            x: 1810,
-            y: 600,
-            width: 68,
-            height: 68,
-        };
-        assert_eq!(
-            compute_magnetic_snap_target(near_right, mon, 1.0),
-            Some((1920 - 68 - 4, 600))
-        );
-    }
-
-    #[test]
-    fn test_top_edge_landscape_compact_snap_and_detach_hysteresis() {
-        // Verify compact landscape dimensions: width clearly exceeds height (268 > 80)
-        assert!(BUBBLE_ATTACHED_WIDTH_LOGICAL > BUBBLE_ATTACHED_HEIGHT_LOGICAL * 3.0);
-
-        let work_area = RectI32 {
-            x: 0,
-            y: 40, // 32 logical px top panel * 1.25
-            width: 2400,
-            height: 1310,
-        };
-        let scale: f64 = 1.25;
-        let bw = (68.0 * scale).round() as i32; // 85
-        let bh = (68.0 * scale).round() as i32; // 85
-
-        // Releasing at 48 logical px (60 physical px) below work_area.y attaches flush to top as 268x80 logical
-        let at_top_boundary = RectI32 {
-            x: 800,
-            y: 40 + 60,
-            width: bw,
-            height: bh,
-        };
-        let expected_att_w = (268.0 * scale).round() as i32; // 335
-        let expected_att_h = (80.0 * scale).round() as i32; // 100
-        let center_x = 800 + bw / 2;
-        assert_eq!(
-            compute_snap_target(at_top_boundary, work_area, scale),
-            Some(SnapTarget::TopAttach(RectI32 {
-                x: center_x - expected_att_w / 2,
-                y: work_area.y,
-                width: expected_att_w,
-                height: expected_att_h,
-            }))
-        );
-
-        // Releasing 1 physical px past threshold does NOT attach to top
-        let just_below_top = RectI32 {
-            x: 800,
-            y: 40 + 61,
-            width: bw,
-            height: bh,
-        };
-        assert_eq!(compute_snap_target(just_below_top, work_area, scale), None);
-
-        // Hysteresis check: detaching at DETACH_SNAP_PULL_LOGICAL_PX (80 logical px)
-        // shrinks 268x80 -> 68x68 cleanly outside the 48 logical px attach zone
-        let cur_y_after_recoil = work_area.y
-            + (DETACH_RECOIL_WIN_SHIFT_LOGICAL_PX * scale).round() as i32;
-        let (post_detach_bubble, _, _) = compute_shrunk_rect_and_drag_anchor(
-            RectI32 {
-                x: 800,
-                y: cur_y_after_recoil,
-                width: expected_att_w,
-                height: expected_att_h,
-            },
-            0.0,
-            DETACH_SNAP_PULL_LOGICAL_PX,
-            scale,
-        );
-        assert!(
-            post_detach_bubble.y > work_area.y + (SNAP_THRESHOLD_LOGICAL_PX * scale).round() as i32
-        );
-        assert_eq!(
-            compute_snap_target(post_detach_bubble, work_area, scale),
-            None
-        );
-    }
-
-    #[test]
-    fn test_top_corner_priority_wins_over_left_and_right_side_snap() {
-        let work_area = RectI32 {
-            x: 0,
-            y: 0,
-            width: 1920,
-            height: 1040,
-        };
-
-        let top_left = RectI32 {
-            x: 10,
-            y: 18,
-            width: 68,
-            height: 68,
-        };
-        assert_eq!(
-            compute_snap_target(top_left, work_area, 1.0),
-            Some(SnapTarget::TopAttach(RectI32 {
-                x: 0,
-                y: 0,
-                width: 268,
-                height: 80,
-            }))
-        );
-
-        let top_right = RectI32 {
-            x: 1840,
-            y: 24,
-            width: 68,
-            height: 68,
-        };
-        assert_eq!(
-            compute_snap_target(top_right, work_area, 1.0),
-            Some(SnapTarget::TopAttach(RectI32 {
-                x: 1920 - 268,
-                y: 0,
-                width: 268,
-                height: 80,
-            }))
-        );
-    }
-
-    #[test]
     fn test_top_island_648x348_fits_1080p_at_150_percent_with_44px_top_panel() {
-        // 1920x1080 @ 150% DPI (1280x720 logical) with a 44 logical px (66 physical px) top panel
-        // AND a 48 logical px (72 physical px) bottom taskbar -> work_area = 1920 x 942 physical (1280 x 628 logical).
         let scale: f64 = 1.5;
         let work_area = RectI32 {
             x: 0,
-            y: 66, // 44 logical px top panel * 1.5
+            y: 66,
             width: 1920,
-            height: 1080 - 66 - 72, // 942 phys = 628 logical px
+            height: 1080 - 66 - 72,
         };
-        let pad = (12.0 * scale).round() as i32; // 18 phys
+        let pad = (12.0 * scale).round() as i32;
 
-        // Centered compact blob
         let centered = compute_top_island_expanded_placement(960, work_area, scale);
-        assert_eq!(centered.rect.y, work_area.y); // Flush at y = 66 (0 px gap below 44px top panel!)
-        assert_eq!(centered.rect.width, (648.0 * scale).round() as i32); // 972 phys
-        assert_eq!(centered.rect.height, (348.0 * scale).round() as i32); // 522 phys (348 logical <= 628 logical)
+        assert_eq!(centered.rect.y, work_area.y);
+        assert_eq!(centered.rect.width, (648.0 * scale).round() as i32);
+        assert_eq!(centered.rect.height, (348.0 * scale).round() as i32);
         assert!(centered.rect.y + centered.rect.height <= work_area.y + work_area.height - pad);
         assert!(centered.compact_offset_logical_x.abs() < 0.01);
 
-        // Top-left corner compact blob (center_x = 201 phys = 134 logical) clamps island X cleanly inside pad
-        // and reports accurate negative compact_offset_logical_x for 0px-jump morph origin
         let corner = compute_top_island_expanded_placement(201, work_area, scale);
         assert_eq!(corner.rect.x, work_area.x + pad);
         assert_eq!(corner.rect.y, work_area.y);
         assert!(corner.compact_offset_logical_x < -100.0);
-    }
-
-    #[test]
-    fn test_mid_drag_shrink_recomputes_drag_anchor_without_cursor_jump() {
-        let scale: f64 = 1.5;
-        let attached_rect = RectI32 {
-            x: 0,
-            y: 100,
-            width: 402, // 268 * 1.5
-            height: 120, // 80 * 1.5
-        };
-        let latest_dx = -40.0;
-        let latest_dy = 80.0;
-
-        let (shrunk, new_start_x, new_start_y) = compute_shrunk_rect_and_drag_anchor(
-            attached_rect,
-            latest_dx,
-            latest_dy,
-            scale,
-        );
-
-        assert_eq!(
-            attached_rect.x + attached_rect.width / 2,
-            shrunk.x + shrunk.width / 2
-        );
-        assert_eq!(
-            attached_rect.y + attached_rect.height / 2,
-            shrunk.y + shrunk.height / 2
-        );
-
-        let next_x_same = new_start_x + (latest_dx * scale).round() as i32;
-        let next_y_same = new_start_y + (latest_dy * scale).round() as i32;
-        assert_eq!((next_x_same, next_y_same), (shrunk.x, shrunk.y));
     }
 
     #[test]
@@ -2398,18 +1621,5 @@ mod tests {
         assert!(placement_br.x >= secondary_mon.x + 12);
         assert!(placement_br.x + 360 <= secondary_mon.x + secondary_mon.width - 12);
         assert!(placement_br.y + 600 <= secondary_mon.y + secondary_mon.height - 48);
-
-        let tl_bubble = RectI32 {
-            x: -1910,
-            y: 16,
-            width: 68,
-            height: 68,
-        };
-        let placement_tl = compute_panel_placement(tl_bubble, 360, 600, secondary_mon, 1.0);
-        assert_eq!(placement_tl.origin, PanelOrigin::TopLeft);
-        assert!(placement_tl.x >= secondary_mon.x + 12);
-        assert!(placement_tl.x + 360 <= secondary_mon.x + secondary_mon.width - 12);
-        assert!(placement_tl.y >= secondary_mon.y + 12);
-        assert!(placement_tl.y + 600 <= secondary_mon.y + secondary_mon.height - 48);
     }
 }

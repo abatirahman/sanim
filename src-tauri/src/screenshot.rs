@@ -229,7 +229,6 @@ fn capture_active_monitor_blocking(
 
 async fn hide_windows_for_capture(app: &AppHandle) -> (Option<(i32, i32)>, bool) {
     let runtime = app.state::<WindowRuntimeState>();
-    runtime.cancel_active_snap();
 
     let was_panel_open = runtime.is_panel_open.swap(false, Ordering::AcqRel);
     let was_pinned = was_panel_open && runtime.is_panel_pinned.load(Ordering::Acquire);
@@ -259,10 +258,7 @@ async fn hide_windows_for_capture(app: &AppHandle) -> (Option<(i32, i32)>, bool)
     {
         finalize_collapse_top_island(app);
     } else {
-        let _ = app.emit(
-            "sanim://bubble-state",
-            runtime.bubble_state_payload(false, false),
-        );
+        let _ = app.emit("sanim://bubble-state", runtime.bubble_state_payload(false));
     }
 
     // Wait ~210ms for OS DWM / compositor window fade-out animations to complete
