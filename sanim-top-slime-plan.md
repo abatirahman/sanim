@@ -19,18 +19,18 @@
 - Small press movement (5 px or less): counts as a click, not a drag.
 
 ## Task 1: Horizontal-only position (`src-tauri/src/windows.rs`)
-- [ ] Write failing tests for `clamp_top_position(x: i32, win_w: i32, area_x: i32, area_y: i32, area_w: i32) -> (i32, i32)`: y is always `area_y`; x stays within `area_x..=area_x + area_w - win_w`.
-- [ ] Implement it and use it for drag, startup restore, and tray reset (top center).
-- [ ] Remove detach, tendril, hysteresis, and side-snap code and their tests.
-- [ ] `cargo test` passes. Commit.
+- [x] Write failing tests for `clamp_top_position(x: i32, win_w: i32, area_x: i32, area_y: i32, area_w: i32) -> (i32, i32)`: y is always `area_y`; x stays within `area_x..=area_x + area_w - win_w`.
+- [x] Implement it and use it for drag, startup restore, and tray reset (top center).
+- [x] Remove detach, tendril, hysteresis, and side-snap code and their tests.
+- [x] `cargo test` passes. Commit.
 
 ## Task 2: Mascot image (`src/windows/BubbleWindow.tsx`, `src/styles/index.css`)
-- [ ] Show `slime-art.png` flush with the window top, eyes centered in the calm middle area. Keep blink, hover slits, and the success checkmark.
-- [ ] Resize the window to 360x74 logical px. Build the X11 click-through shape from the image alpha.
-- [ ] Delete unused slime code and old slime PNGs. Hide the bubble size setting where the slime is used.
-- [ ] `npm run build` passes. Commit.
+- [x] Show `slime-art.png` flush with the window top, eyes centered in the calm middle area. Keep blink, hover slits, and the success checkmark.
+- [x] Resize the window to 360x74 logical px. Build the X11 click-through shape from the image alpha.
+- [x] Delete unused slime code and old slime PNGs. Hide the bubble size setting where the slime is used.
+- [x] `npm run build` passes. Commit.
 
 ## Task 3: Panel
-- [ ] Click opens the existing expanded panel with real content: flat near-black, flush to the top, rounded bottom corners, centered on the mascot, clamped to the screen. Max 640x340, body scrolls.
-- [ ] Add a test for placement near both corners. Close returns the mascot to the same x.
-- [ ] All tests pass. Commit, then launch the app for manual testing.
+- [x] Click opens the existing expanded panel with real content: flat near-black, flush to the top, rounded bottom corners, centered on the mascot, clamped to the screen. Max 640x340, body scrolls.
+- [x] Add a test for placement near both corners. Close returns the mascot to the same x.
+- [x] All tests pass. Commit, then launch the app for manual testing.

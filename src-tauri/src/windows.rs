@@ -18,8 +18,8 @@ pub const BUBBLE_ATTACHED_WIDTH_LOGICAL: f64 = 360.0;
 pub const BUBBLE_ATTACHED_HEIGHT_LOGICAL: f64 = 74.0;
 
 /// Expanded top-attached panel window bounds (logical px).
-pub const ISLAND_EXPANDED_WIDTH_LOGICAL: f64 = 648.0;
-pub const ISLAND_EXPANDED_HEIGHT_LOGICAL: f64 = 348.0;
+pub const ISLAND_EXPANDED_WIDTH_LOGICAL: f64 = 640.0;
+pub const ISLAND_EXPANDED_HEIGHT_LOGICAL: f64 = 340.0;
 
 /// Native Wayland portrait panel bounds (logical px).
 pub const PANEL_DEFAULT_WIDTH_LOGICAL: f64 = 360.0;
@@ -472,7 +472,7 @@ pub fn detect_native_wayland() -> bool {
 }
 
 /// Pure placement calculator for expanding the top-attached compact mascot
-/// in place into the expanded top panel:
+/// in place into the expanded top panel (max 640x340 logical px):
 /// - Flush at `y = work_area.y`.
 /// - Centered horizontally on `compact_center_x`, clamped inside `work_area`.
 pub fn compute_top_island_expanded_placement(
@@ -481,18 +481,20 @@ pub fn compute_top_island_expanded_placement(
     scale_factor: f64,
 ) -> IslandExpandedPlacement {
     let scale = if scale_factor > 0.0 { scale_factor } else { 1.0 };
-    let pad = (MONITOR_PAD_LOGICAL_PX * scale).round() as i32;
 
     let desired_w = (ISLAND_EXPANDED_WIDTH_LOGICAL * scale).round() as i32;
     let desired_h = (ISLAND_EXPANDED_HEIGHT_LOGICAL * scale).round() as i32;
 
-    let width = desired_w.min((work_area.width - 2 * pad).max(1));
-    let height = desired_h.min((work_area.height - pad).max(1));
+    let width = desired_w.min(work_area.width.max(1));
+    let height = desired_h.min(work_area.height.max(1));
 
-    let min_x = work_area.x + pad;
-    let max_x = (work_area.x + work_area.width - width - pad).max(min_x);
-    let x = (compact_center_x - width / 2).clamp(min_x, max_x);
-    let y = work_area.y;
+    let (x, y) = clamp_top_position(
+        compact_center_x - width / 2,
+        width,
+        work_area.x,
+        work_area.y,
+        work_area.width,
+    );
 
     let expanded_cx = x + width / 2;
     let compact_offset_logical_x = ((compact_center_x - expanded_cx) as f64) / scale;
@@ -505,6 +507,31 @@ pub fn compute_top_island_expanded_placement(
             height,
         },
         compact_offset_logical_x,
+    }
+}
+
+/// Computes the restored compact mascot rectangle when closing the expanded top panel,
+/// returning the mascot to `saved_compact_x` (clamped to `work_area` if monitor bounds changed).
+pub fn compute_top_island_collapsed_rect(
+    saved_compact_x: i32,
+    work_area: RectI32,
+    scale_factor: f64,
+) -> RectI32 {
+    let scale = if scale_factor > 0.0 { scale_factor } else { 1.0 };
+    let width = (BUBBLE_ATTACHED_WIDTH_LOGICAL * scale).round() as i32;
+    let height = (BUBBLE_ATTACHED_HEIGHT_LOGICAL * scale).round() as i32;
+    let (x, y) = clamp_top_position(
+        saved_compact_x,
+        width,
+        work_area.x,
+        work_area.y,
+        work_area.width,
+    );
+    RectI32 {
+        x,
+        y,
+        width,
+        height,
     }
 }
 
@@ -684,6 +711,18 @@ fn get_bubble_rect(win: &WebviewWindow, runtime: &WindowRuntimeState) -> Option<
     let (expected_w, expected_h) = expected_bubble_size_phys(runtime, scale);
 
     if let Ok(Some(cached)) = runtime.last_bubble_rect.lock().map(|g| *g) {
+        if !runtime.is_wayland_native {
+            return Some((
+                RectI32 {
+                    x: cached.x,
+                    y: cached.y,
+                    width: cached.width.max(1),
+                    height: cached.height.max(1),
+                },
+                scale,
+            ));
+        }
+
         let pos = win
             .outer_position()
             .map(|p| (p.x, p.y))
@@ -992,36 +1031,21 @@ pub fn finalize_collapse_top_island(app: &AppHandle) {
                 } else {
                     bubble_scale
                 };
-                let compact_w = (BUBBLE_ATTACHED_WIDTH_LOGICAL * eff_scale).round() as i32;
-                let compact_h = (BUBBLE_ATTACHED_HEIGHT_LOGICAL * eff_scale).round() as i32;
+                let fallback_compact_w =
+                    (BUBBLE_ATTACHED_WIDTH_LOGICAL * eff_scale).round() as i32;
                 let raw_x = runtime
                     .island_compact_x
                     .lock()
                     .ok()
                     .and_then(|g| *g)
-                    .unwrap_or(saved_cx - compact_w / 2);
-                let (compact_x, compact_y) = clamp_top_position(
-                    raw_x,
-                    compact_w,
-                    geo.work_area.x,
-                    geo.work_area.y,
-                    geo.work_area.width,
-                );
+                    .unwrap_or(saved_cx - fallback_compact_w / 2);
+                let restored =
+                    compute_top_island_collapsed_rect(raw_x, geo.work_area, eff_scale);
 
-                runtime.record_compact_anchor(compact_x, compact_w);
-                apply_bubble_rect(
-                    &bubble,
-                    &runtime,
-                    RectI32 {
-                        x: compact_x,
-                        y: compact_y,
-                        width: compact_w,
-                        height: compact_h,
-                    },
-                    eff_scale,
-                );
+                runtime.record_compact_anchor(restored.x, restored.width);
+                apply_bubble_rect(&bubble, &runtime, restored, eff_scale);
                 let store = app.state::<StateStore>();
-                let _ = store.save_bubble_placement(compact_x, compact_y, true);
+                let _ = store.save_bubble_placement(restored.x, restored.y, true);
             }
         }
     }
@@ -1783,7 +1807,7 @@ mod tests {
     }
 
     #[test]
-    fn test_top_island_648x348_fits_1080p_at_150_percent_with_44px_top_panel() {
+    fn test_top_panel_640x340_fits_1080p_at_150_percent_with_44px_top_panel() {
         let scale: f64 = 1.5;
         let work_area = RectI32 {
             x: 0,
@@ -1791,19 +1815,74 @@ mod tests {
             width: 1920,
             height: 1080 - 66 - 72,
         };
-        let pad = (12.0 * scale).round() as i32;
 
         let centered = compute_top_island_expanded_placement(960, work_area, scale);
         assert_eq!(centered.rect.y, work_area.y);
-        assert_eq!(centered.rect.width, (648.0 * scale).round() as i32);
-        assert_eq!(centered.rect.height, (348.0 * scale).round() as i32);
-        assert!(centered.rect.y + centered.rect.height <= work_area.y + work_area.height - pad);
+        assert_eq!(centered.rect.width, (640.0 * scale).round() as i32);
+        assert_eq!(centered.rect.height, (340.0 * scale).round() as i32);
+        assert!(centered.rect.y + centered.rect.height <= work_area.y + work_area.height);
         assert!(centered.compact_offset_logical_x.abs() < 0.01);
 
         let corner = compute_top_island_expanded_placement(201, work_area, scale);
-        assert_eq!(corner.rect.x, work_area.x + pad);
+        assert_eq!(corner.rect.x, work_area.x);
         assert_eq!(corner.rect.y, work_area.y);
         assert!(corner.compact_offset_logical_x < -100.0);
+    }
+
+    #[test]
+    fn test_panel_placement_near_both_corners_clamps_on_screen_and_close_restores_same_x() {
+        let work_area = RectI32 {
+            x: 0,
+            y: 36,
+            width: 1920,
+            height: 1044,
+        };
+        let compact_w = BUBBLE_ATTACHED_WIDTH_LOGICAL as i32;
+        let compact_h = BUBBLE_ATTACHED_HEIGHT_LOGICAL as i32;
+
+        // 1. Flush left corner (x = 0) and near-left corner (x = 24)
+        for &saved_x in &[0, 24] {
+            let runtime = WindowRuntimeState::new(false, true);
+            runtime.record_compact_anchor(saved_x, compact_w);
+            let compact_cx = runtime.island_compact_center_x.lock().unwrap().unwrap();
+
+            let expanded = compute_top_island_expanded_placement(compact_cx, work_area, 1.0);
+            assert_eq!(expanded.rect.x, work_area.x);
+            assert_eq!(expanded.rect.y, work_area.y);
+            assert_eq!(expanded.rect.width, 640);
+            assert_eq!(expanded.rect.height, 340);
+            assert!(expanded.rect.x >= work_area.x);
+            assert!(expanded.rect.x + expanded.rect.width <= work_area.x + work_area.width);
+
+            let anchor_x = runtime.island_compact_x.lock().unwrap().unwrap();
+            let restored = compute_top_island_collapsed_rect(anchor_x, work_area, 1.0);
+            assert_eq!(restored.x, saved_x);
+            assert_eq!(restored.y, work_area.y);
+            assert_eq!(restored.width, compact_w);
+            assert_eq!(restored.height, compact_h);
+        }
+
+        // 2. Flush right corner (x = 1560) and near-right corner (x = 1518)
+        for &saved_x in &[work_area.width - compact_w, work_area.width - compact_w - 42] {
+            let runtime = WindowRuntimeState::new(false, true);
+            runtime.record_compact_anchor(saved_x, compact_w);
+            let compact_cx = runtime.island_compact_center_x.lock().unwrap().unwrap();
+
+            let expanded = compute_top_island_expanded_placement(compact_cx, work_area, 1.0);
+            assert_eq!(expanded.rect.x, work_area.x + work_area.width - 640);
+            assert_eq!(expanded.rect.y, work_area.y);
+            assert_eq!(expanded.rect.width, 640);
+            assert_eq!(expanded.rect.height, 340);
+            assert!(expanded.rect.x >= work_area.x);
+            assert!(expanded.rect.x + expanded.rect.width <= work_area.x + work_area.width);
+
+            let anchor_x = runtime.island_compact_x.lock().unwrap().unwrap();
+            let restored = compute_top_island_collapsed_rect(anchor_x, work_area, 1.0);
+            assert_eq!(restored.x, saved_x);
+            assert_eq!(restored.y, work_area.y);
+            assert_eq!(restored.width, compact_w);
+            assert_eq!(restored.height, compact_h);
+        }
     }
 
     #[test]

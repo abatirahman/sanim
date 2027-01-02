@@ -368,7 +368,7 @@ export const PomodoroTab: React.FC<PomodoroTabProps> = ({
   if (twoColumnRightFooter !== undefined) {
     return (
       <div className="sanim-tab-fade sanim-island-two-col-fill">
-        <div className="sanim-island-col-fill">
+        <div className="sanim-island-col-scroll sanim-scroll-area">
           {modeRow}
           {timerCard}
         </div>

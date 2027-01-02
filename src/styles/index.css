@@ -731,12 +731,11 @@ input {
 
   position: absolute;
   inset: 0;
-  padding: 20px 34px 32px;
+  padding: 12px 16px 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
   color: var(--sanim-panel-fg);
-  will-change: opacity;
 }
 
 .sanim-island-shell * {
@@ -746,11 +745,17 @@ input {
 .sanim-island-chrome {
   flex-shrink: 0;
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--sanim-panel-border);
+}
+
+.sanim-island-chrome-row {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--sanim-panel-border);
 }
 
 .sanim-island-brand {
@@ -825,6 +830,7 @@ input {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding-bottom: 16px;
 }
 
 .sanim-island-col-scroll {
@@ -832,6 +838,7 @@ input {
   overflow-y: auto;
   overflow-x: hidden;
   padding-right: 2px;
+  padding-bottom: 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -843,6 +850,7 @@ input {
   overflow-y: auto;
   overflow-x: hidden;
   padding-right: 2px;
+  padding-bottom: 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
