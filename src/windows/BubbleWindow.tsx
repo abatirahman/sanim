@@ -1,13 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import slimeArtUrl from "../assets/slime-art.png";
 import { MascotSvg, resolveMascotState } from "../components/MascotSvg";
 import { TopIslandWorkspace } from "../components/TopIslandWorkspace";
-import {
-  TopSlimeSvg,
-  type IslandVisualPhase,
-} from "../components/TopSlimeSvg";
 import { playSoftPomodoroChime } from "../lib/chime";
 import { getCopy } from "../lib/i18n";
-import { SLIME_MAX_STRETCH_PX } from "../lib/slimePath";
 import {
   beginBubblePointer,
   confirmCollapseTopIsland,
@@ -25,15 +21,21 @@ import {
 import { applyThemeToDocument } from "../lib/theme";
 import type { PersistedState } from "../types/sanim";
 
+type TopPanelPhase = "compact" | "expanding" | "expanded" | "collapsing";
+
 /** Strict Drag vs. Click threshold: > 5px = drag; <= 5px = click */
 const DRAG_THRESHOLD_PX = 5;
-/** Must match Rust `DETACH_SNAP_PULL_LOGICAL_PX` (80 logical px downward pull) */
-const DETACH_SNAP_PULL_PX = 80;
-/** Minimum expanded viewport width confirming OS resize to 648x348 has landed before 280ms morph */
-const EXPANDED_VIEWPORT_READY_MIN_WIDTH = 500;
+const SLIME_WIDTH_PX = 360;
+const SLIME_HEIGHT_PX = 74;
+/** Calm solid near-black middle area of `slime-art.png` at 360x74 logical scale */
+const SLIME_EYE_CENTER_X = 180;
+const SLIME_EYE_CENTER_Y = 38;
+const EXPANDED_VIEWPORT_READY_MIN_WIDTH = 480;
 const EXPAND_RESIZE_WAIT_MAX_MS = 48;
+const PANEL_COLLAPSE_TRANSITION_MS = 140;
 const AUTO_DIM_DELAY_MS = 6000;
 const SUCCESS_DURATION_MS = 900;
+const BLINK_CLOSE_DURATION_MS = 140;
 
 interface PointerSession {
   pointerId: number;
@@ -51,14 +53,11 @@ export const BubbleWindow: React.FC = () => {
   const [appState, setAppState] = useState<PersistedState | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
-  const [isTopAttached, setIsTopAttached] = useState(false);
-  const [islandPhase, setIslandPhase] = useState<IslandVisualPhase>("compact");
-  const [compactOffsetX, setCompactOffsetX] = useState(0);
-  const [isRetracting, setIsRetracting] = useState(false);
-  const [, setStretchPullPx] = useState(0);
-  const [, setStretchLeanPx] = useState(0);
+  const [isTopAttached, setIsTopAttached] = useState(true);
+  const [panelPhase, setPanelPhase] = useState<TopPanelPhase>("compact");
   const [isHovered, setIsHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [isBlinking, setIsBlinking] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [isAutoDimmed, setIsAutoDimmed] = useState(false);
   const [isWindowVisible, setIsWindowVisible] = useState(true);
@@ -73,10 +72,11 @@ export const BubbleWindow: React.FC = () => {
   const [eyeOffset, setEyeOffset] = useState({ x: 0, y: 0 });
 
   const isWaylandRef = useRef(false);
-  const isTopAttachedRef = useRef(false);
-  const islandPhaseRef = useRef<IslandVisualPhase>("compact");
+  const isTopAttachedRef = useRef(true);
+  const panelPhaseRef = useRef<TopPanelPhase>("compact");
   const expandResizeTimerRef = useRef<number | null>(null);
   const expandResizeCleanupRef = useRef<(() => void) | null>(null);
+  const collapseTimerRef = useRef<number | null>(null);
   const islandContentRef = useRef<HTMLDivElement | null>(null);
   const sessionRef = useRef<PointerSession | null>(null);
   const actionLockRef = useRef(false);
@@ -85,7 +85,7 @@ export const BubbleWindow: React.FC = () => {
   const autoDimTimerRef = useRef<number | null>(null);
 
   isTopAttachedRef.current = isTopAttached;
-  islandPhaseRef.current = islandPhase;
+  panelPhaseRef.current = panelPhase;
 
   const language = appState?.language ?? "en";
 
@@ -107,40 +107,55 @@ export const BubbleWindow: React.FC = () => {
     }
   }, []);
 
-  /**
-   * SAFEGUARD #1: Ensure `bubble_window` has finished resizing to `648x348` BEFORE starting
-   * frame 0 of the 280 ms tendril-first expansion so nothing clips during early frames.
-   */
-  const startExpandAfterWindowResized = useCallback(() => {
-    clearPendingExpandGate();
-    if (
-      typeof window === "undefined" ||
-      window.innerWidth >= EXPANDED_VIEWPORT_READY_MIN_WIDTH
-    ) {
-      setIslandPhase("expanding");
-      return;
+  const clearCollapseTimer = useCallback(() => {
+    if (collapseTimerRef.current !== null) {
+      window.clearTimeout(collapseTimerRef.current);
+      collapseTimerRef.current = null;
     }
+  }, []);
 
-    const commitExpand = () => {
+  const startExpandAfterWindowResized = useCallback(
+    (reducedMotion: boolean) => {
       clearPendingExpandGate();
-      setIslandPhase("expanding");
-    };
+      clearCollapseTimer();
 
-    const onResize = () => {
-      if (window.innerWidth >= EXPANDED_VIEWPORT_READY_MIN_WIDTH) {
+      const commitExpand = () => {
+        clearPendingExpandGate();
+        if (reducedMotion) {
+          setPanelPhase("expanded");
+        } else {
+          setPanelPhase("expanding");
+          window.requestAnimationFrame(() => {
+            setPanelPhase("expanded");
+          });
+        }
+      };
+
+      if (
+        typeof window === "undefined" ||
+        window.innerWidth >= EXPANDED_VIEWPORT_READY_MIN_WIDTH
+      ) {
         commitExpand();
+        return;
       }
-    };
 
-    window.addEventListener("resize", onResize);
-    expandResizeCleanupRef.current = () => {
-      window.removeEventListener("resize", onResize);
-    };
-    expandResizeTimerRef.current = window.setTimeout(
-      commitExpand,
-      EXPAND_RESIZE_WAIT_MAX_MS
-    );
-  }, [clearPendingExpandGate]);
+      const onResize = () => {
+        if (window.innerWidth >= EXPANDED_VIEWPORT_READY_MIN_WIDTH) {
+          commitExpand();
+        }
+      };
+
+      window.addEventListener("resize", onResize);
+      expandResizeCleanupRef.current = () => {
+        window.removeEventListener("resize", onResize);
+      };
+      expandResizeTimerRef.current = window.setTimeout(
+        commitExpand,
+        EXPAND_RESIZE_WAIT_MAX_MS
+      );
+    },
+    [clearCollapseTimer, clearPendingExpandGate]
+  );
 
   const resetAutoDimTimer = useCallback(() => {
     setIsAutoDimmed(false);
@@ -149,8 +164,9 @@ export const BubbleWindow: React.FC = () => {
       autoDimTimerRef.current = null;
     }
     if (
+      !isTopAttached &&
       mascotState === "IDLE" &&
-      islandPhase === "compact" &&
+      panelPhase === "compact" &&
       isWindowVisible &&
       !isDocHidden
     ) {
@@ -158,7 +174,7 @@ export const BubbleWindow: React.FC = () => {
         setIsAutoDimmed(true);
       }, AUTO_DIM_DELAY_MS);
     }
-  }, [isDocHidden, islandPhase, isWindowVisible, mascotState]);
+  }, [isDocHidden, isTopAttached, isWindowVisible, mascotState, panelPhase]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -169,7 +185,44 @@ export const BubbleWindow: React.FC = () => {
     return () => mq.removeEventListener("change", handleChange);
   }, []);
 
-  // Single state + event subscription hub for `bubble_window` (Safeguard #2: shared with TopIslandWorkspace)
+  // Discrete one-shot blink scheduler (zero rAF loop, zero infinite CSS animation)
+  useEffect(() => {
+    if (
+      prefersReducedMotion ||
+      !isWindowVisible ||
+      isDocHidden ||
+      isOpen ||
+      mascotState !== "IDLE" ||
+      panelPhase !== "compact"
+    ) {
+      if (isBlinking) {
+        setIsBlinking(false);
+      }
+      return;
+    }
+
+    if (isBlinking) {
+      const openTimer = window.setTimeout(() => {
+        setIsBlinking(false);
+      }, BLINK_CLOSE_DURATION_MS);
+      return () => window.clearTimeout(openTimer);
+    }
+
+    const nextDelayMs = 3800 + Math.floor(Math.random() * 2800);
+    const blinkTimer = window.setTimeout(() => {
+      setIsBlinking(true);
+    }, nextDelayMs);
+    return () => window.clearTimeout(blinkTimer);
+  }, [
+    isBlinking,
+    isDocHidden,
+    isOpen,
+    isWindowVisible,
+    mascotState,
+    panelPhase,
+    prefersReducedMotion,
+  ]);
+
   useEffect(() => {
     let mounted = true;
     const unlisteners: (() => void)[] = [];
@@ -190,12 +243,10 @@ export const BubbleWindow: React.FC = () => {
         isWaylandRef.current = state.isWayland;
         isTopAttachedRef.current = state.isTopAttached;
         setIsTopAttached(state.isTopAttached);
-        setCompactOffsetX(state.compactOffsetX);
-        setIsRetracting(state.isRetracting);
         if (state.isTopAttached && state.isIslandOpen) {
-          setIslandPhase("expanded");
+          setPanelPhase("expanded");
         } else {
-          setIslandPhase("compact");
+          setPanelPhase("compact");
         }
       })
       .catch(() => {});
@@ -213,41 +264,43 @@ export const BubbleWindow: React.FC = () => {
       isWaylandRef.current = payload.isWayland;
       isTopAttachedRef.current = payload.isTopAttached;
       setIsTopAttached(payload.isTopAttached);
-      setCompactOffsetX(payload.compactOffsetX);
-      setIsRetracting(payload.isRetracting);
 
       if (!payload.isTopAttached) {
         clearPendingExpandGate();
-        setIslandPhase("compact");
-        setStretchPullPx(0);
-        setStretchLeanPx(0);
+        clearCollapseTimer();
+        setPanelPhase("compact");
         return;
       }
 
-      if (payload.justAttached) {
-        clearPendingExpandGate();
-        setIslandPhase("compact");
-        setStretchPullPx(0);
-        setStretchLeanPx(0);
-        return;
-      }
+      const reduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
       if (payload.isIslandOpen) {
-        const cur = islandPhaseRef.current;
+        const cur = panelPhaseRef.current;
         if (cur === "compact" || cur === "collapsing") {
-          if (islandContentRef.current) {
-            islandContentRef.current.style.opacity = "0";
-          }
-          startExpandAfterWindowResized();
+          startExpandAfterWindowResized(reduced);
         }
       } else if (payload.isIslandCollapsing) {
         clearPendingExpandGate();
-        if (islandPhaseRef.current !== "compact") {
-          setIslandPhase("collapsing");
+        clearCollapseTimer();
+        if (panelPhaseRef.current !== "compact") {
+          if (reduced) {
+            setPanelPhase("compact");
+            void confirmCollapseTopIsland();
+          } else {
+            setPanelPhase("collapsing");
+            collapseTimerRef.current = window.setTimeout(() => {
+              collapseTimerRef.current = null;
+              setPanelPhase("compact");
+              void confirmCollapseTopIsland();
+            }, PANEL_COLLAPSE_TRANSITION_MS);
+          }
         }
       } else {
         clearPendingExpandGate();
-        setIslandPhase("compact");
+        clearCollapseTimer();
+        setPanelPhase("compact");
       }
     }).then((fn) => unlisteners.push(fn));
 
@@ -282,6 +335,7 @@ export const BubbleWindow: React.FC = () => {
     return () => {
       mounted = false;
       clearPendingExpandGate();
+      clearCollapseTimer();
       document.removeEventListener("visibilitychange", handleDocVisibility);
       if (successTimerRef.current !== null) {
         window.clearTimeout(successTimerRef.current);
@@ -290,7 +344,11 @@ export const BubbleWindow: React.FC = () => {
         unlisten();
       }
     };
-  }, [clearPendingExpandGate, startExpandAfterWindowResized]);
+  }, [
+    clearCollapseTimer,
+    clearPendingExpandGate,
+    startExpandAfterWindowResized,
+  ]);
 
   useEffect(() => {
     resetAutoDimTimer();
@@ -302,24 +360,6 @@ export const BubbleWindow: React.FC = () => {
     };
   }, [resetAutoDimTimer]);
 
-  const handleContentOpacitySample = useCallback((opacity: number) => {
-    if (islandContentRef.current) {
-      islandContentRef.current.style.opacity = opacity.toFixed(3);
-    }
-  }, []);
-
-  const handleExpandComplete = useCallback(() => {
-    setIslandPhase("expanded");
-    if (islandContentRef.current) {
-      islandContentRef.current.style.opacity = "1";
-    }
-  }, []);
-
-  const handleCollapseComplete = useCallback(() => {
-    setIslandPhase("compact");
-    void confirmCollapseTopIsland();
-  }, []);
-
   const updateEyeTracking = (clientX: number, clientY: number) => {
     const el = buttonRef.current;
     if (!el) return;
@@ -327,13 +367,13 @@ export const BubbleWindow: React.FC = () => {
     if (rect.width <= 0 || rect.height <= 0) return;
 
     const eyeCenterX = isTopAttachedRef.current
-      ? rect.left + 125
+      ? rect.left + SLIME_EYE_CENTER_X
       : rect.left + rect.width / 2;
     const eyeCenterY = isTopAttachedRef.current
-      ? rect.top + 25.5
+      ? rect.top + SLIME_EYE_CENTER_Y
       : rect.top + rect.height / 2;
-    const halfSpanX = isTopAttachedRef.current ? 85 : rect.width / 2;
-    const halfSpanY = isTopAttachedRef.current ? 32 : rect.height / 2;
+    const halfSpanX = isTopAttachedRef.current ? 120 : rect.width / 2;
+    const halfSpanY = isTopAttachedRef.current ? 37 : rect.height / 2;
 
     const normX = (clientX - eyeCenterX) / halfSpanX;
     const normY = (clientY - eyeCenterY) / halfSpanY;
@@ -359,7 +399,7 @@ export const BubbleWindow: React.FC = () => {
     if (
       e.button !== 0 ||
       actionLockRef.current ||
-      islandPhaseRef.current !== "compact"
+      panelPhaseRef.current !== "compact"
     ) {
       return;
     }
@@ -385,7 +425,7 @@ export const BubbleWindow: React.FC = () => {
     setIsAutoDimmed(false);
     const session = sessionRef.current;
     if (!session) {
-      if (isHovered && islandPhaseRef.current === "compact") {
+      if (isHovered && panelPhaseRef.current === "compact") {
         updateEyeTracking(e.clientX, e.clientY);
       }
       return;
@@ -421,40 +461,12 @@ export const BubbleWindow: React.FC = () => {
     session.latestDeltaX = e.screenX - session.startScreenX;
     session.latestDeltaY = e.screenY - session.startScreenY;
 
-    if (
-      isTopAttachedRef.current &&
-      !prefersReducedMotion &&
-      session.latestDeltaY < DETACH_SNAP_PULL_PX
-    ) {
-      const ratio = Math.max(
-        0,
-        Math.min(1, session.latestDeltaY / DETACH_SNAP_PULL_PX)
-      );
-      const eased = 1 - Math.pow(1 - ratio, 1.35);
-      setStretchPullPx(eased * SLIME_MAX_STRETCH_PX);
-    }
-
     if (session.rafId === null) {
       session.rafId = window.requestAnimationFrame(() => {
         const active = sessionRef.current;
         if (!active) return;
         active.rafId = null;
-        void updateBubbleDrag(active.latestDeltaX, active.latestDeltaY).then(
-          (status) => {
-            if (status.isTopAttached) {
-              if (!prefersReducedMotion) {
-                setStretchPullPx(status.stretchPullPx);
-                setStretchLeanPx(status.stretchLeanPx);
-              }
-            } else {
-              isTopAttachedRef.current = false;
-              setIsTopAttached(false);
-              setIsRetracting(status.isRetracting);
-              setStretchPullPx(0);
-              setStretchLeanPx(0);
-            }
-          }
-        );
+        void updateBubbleDrag(active.latestDeltaX, active.latestDeltaY);
       });
     }
   };
@@ -477,19 +489,10 @@ export const BubbleWindow: React.FC = () => {
     const finalDy = e.screenY - session.startScreenY;
     sessionRef.current = null;
     setIsDragging(false);
-    setStretchPullPx(0);
-    setStretchLeanPx(0);
 
     actionLockRef.current = true;
     const finalizePromise = didDrag
-      ? updateBubbleDrag(finalDx, finalDy).then((status) => {
-          if (!status.isTopAttached) {
-            isTopAttachedRef.current = false;
-            setIsTopAttached(false);
-            setIsRetracting(status.isRetracting);
-          }
-          return endBubblePointer(true);
-        })
+      ? updateBubbleDrag(finalDx, finalDy).then(() => endBubblePointer(true))
       : endBubblePointer(false);
 
     void finalizePromise.finally(() => {
@@ -497,32 +500,20 @@ export const BubbleWindow: React.FC = () => {
     });
   };
 
-  const isSlimeMode = isTopAttached || isRetracting;
-  const isIslandStage = isTopAttached && islandPhase !== "compact";
+  const isIslandStage = isTopAttached && panelPhase !== "compact";
   const copy = getCopy(language);
 
-  // Expanded / Morphing 648x348 Top-Attached Dynamic Island Stage
   if (isIslandStage) {
     return (
       <div className="relative w-full h-full flex items-start justify-center bg-transparent overflow-hidden">
-        <div className="relative w-[648px] h-[348px] shrink-0">
-          <TopSlimeSvg
-            state={mascotState}
-            eyeOffsetX={0}
-            eyeOffsetY={0}
-            islandPhase={islandPhase}
-            compactOffsetX={compactOffsetX}
-            prefersReducedMotion={prefersReducedMotion}
-            onExpandComplete={handleExpandComplete}
-            onCollapseComplete={handleCollapseComplete}
-            onContentOpacitySample={handleContentOpacitySample}
-          />
-
+        <div
+          className={`sanim-top-panel-surface state-${panelPhase}`}
+        >
           <TopIslandWorkspace
             appState={appState}
             isPinned={isPinned}
             contentRef={islandContentRef}
-            interactive={islandPhase === "expanded"}
+            interactive={panelPhase === "expanded"}
             onStateSync={setAppState}
           />
         </div>
@@ -530,25 +521,43 @@ export const BubbleWindow: React.FC = () => {
     );
   }
 
-  // Compact Top-Attached Symbiote (268x80) OR Detached Always-#0B0B0F Mascot (68x68)
   const stateClass = `mascot-${mascotState.toLowerCase()}`;
   const buttonClasses = [
     "sanim-bubble-button",
     stateClass,
-    isSlimeMode ? "is-top-attached" : "",
-    isAutoDimmed && mascotState === "IDLE" ? "is-auto-dimmed" : "",
+    isTopAttached ? "is-top-attached" : "",
+    !isTopAttached && isAutoDimmed && mascotState === "IDLE"
+      ? "is-auto-dimmed"
+      : "",
     isHovered && mascotState === "OPEN" ? "is-pointer-over" : "",
-    isSlimeMode
+    isTopAttached
       ? "relative flex items-start justify-center cursor-pointer outline-none border-0 p-0 bg-transparent"
       : "relative flex items-center justify-center rounded-[18px] cursor-pointer outline-none border-0 p-0 bg-transparent",
   ]
     .filter(Boolean)
     .join(" ");
 
+  const showSuccess = mascotState === "SUCCESS";
+  const trackX =
+    mascotState === "HOVER" ? Math.max(-2.5, Math.min(2.5, eyeOffset.x)) : 0;
+  const trackY =
+    mascotState === "HOVER" ? Math.max(-2.5, Math.min(2.5, eyeOffset.y)) : 0;
+
+  let slimeEyeScale = "scale(1, 1)";
+  if (showSuccess) {
+    slimeEyeScale = "scale(0.5, 0.5)";
+  } else if (mascotState === "HOVER") {
+    slimeEyeScale = "scale(1.32, 0.26)";
+  } else if (mascotState === "DRAG") {
+    slimeEyeScale = "scale(1.24, 0.32)";
+  } else if (isBlinking && mascotState === "IDLE") {
+    slimeEyeScale = "scale(1.08, 0.1)";
+  }
+
   return (
     <div
       className={
-        isSlimeMode
+        isTopAttached
           ? "w-full h-full flex items-start justify-center bg-transparent overflow-hidden"
           : "w-full h-full flex items-center justify-center bg-transparent"
       }
@@ -568,7 +577,7 @@ export const BubbleWindow: React.FC = () => {
         onPointerCancel={finalizePointer}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {!isSlimeMode && (
+        {!isTopAttached && (
           <>
             <span
               aria-hidden="true"
@@ -587,19 +596,77 @@ export const BubbleWindow: React.FC = () => {
           </>
         )}
 
-        {isSlimeMode ? (
-          <TopSlimeSvg
-            state={mascotState}
-            eyeOffsetX={eyeOffset.x}
-            eyeOffsetY={eyeOffset.y}
-            islandPhase="compact"
-            compactOffsetX={0}
-            prefersReducedMotion={prefersReducedMotion}
-          />
+        {isTopAttached ? (
+          <div className="relative w-[360px] h-[74px] select-none pointer-events-none">
+            <img
+              src={slimeArtUrl}
+              alt=""
+              width={SLIME_WIDTH_PX}
+              height={SLIME_HEIGHT_PX}
+              draggable={false}
+              className="block w-[360px] h-[74px] select-none pointer-events-none"
+            />
+            <svg
+              viewBox={`0 0 ${SLIME_WIDTH_PX} ${SLIME_HEIGHT_PX}`}
+              className="pointer-events-none absolute inset-0 w-[360px] h-[74px]"
+              aria-hidden="true"
+            >
+              <g
+                transform={`translate(${SLIME_EYE_CENTER_X}, ${SLIME_EYE_CENTER_Y})`}
+              >
+                <g
+                  className="sanim-mascot-eye-track"
+                  style={{
+                    transform: `translate(${trackX.toFixed(2)}px, ${trackY.toFixed(2)}px)`,
+                  }}
+                >
+                  <g transform="translate(-14, 0)">
+                    <g
+                      className="sanim-slime-eyes-morph"
+                      style={{
+                        opacity: showSuccess ? 0 : 1,
+                        transform: slimeEyeScale,
+                      }}
+                    >
+                      <circle cx="0" cy="0" r="4.8" fill="#FFFFFF" />
+                    </g>
+                  </g>
+                  <g transform="translate(14, 0)">
+                    <g
+                      className="sanim-slime-eyes-morph"
+                      style={{
+                        opacity: showSuccess ? 0 : 1,
+                        transform: slimeEyeScale,
+                        transitionDelay:
+                          isBlinking && mascotState === "IDLE" ? "28ms" : "0ms",
+                      }}
+                    >
+                      <circle cx="0" cy="0" r="4.8" fill="#FFFFFF" />
+                    </g>
+                  </g>
+                </g>
+
+                <g
+                  className="sanim-slime-check-pop"
+                  style={{
+                    opacity: showSuccess ? 1 : 0,
+                    transform: showSuccess ? "scale(1)" : "scale(0.35)",
+                  }}
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="2.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="-8.5 0.5 -2.5 6.5 9 -5.5" />
+                </g>
+              </g>
+            </svg>
+          </div>
         ) : (
           <MascotSvg
             state={mascotState}
-            isBlinking={false}
+            isBlinking={isBlinking}
             eyeOffsetX={eyeOffset.x}
             eyeOffsetY={eyeOffset.y}
           />

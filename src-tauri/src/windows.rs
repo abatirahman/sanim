@@ -14,8 +14,8 @@ pub const BUBBLE_NORMAL_WIDTH_LOGICAL: f64 = 68.0;
 pub const BUBBLE_NORMAL_HEIGHT_LOGICAL: f64 = 68.0;
 
 /// Compact top-attached slime window bounds (logical px).
-pub const BUBBLE_ATTACHED_WIDTH_LOGICAL: f64 = 268.0;
-pub const BUBBLE_ATTACHED_HEIGHT_LOGICAL: f64 = 80.0;
+pub const BUBBLE_ATTACHED_WIDTH_LOGICAL: f64 = 360.0;
+pub const BUBBLE_ATTACHED_HEIGHT_LOGICAL: f64 = 74.0;
 
 /// Expanded top-attached panel window bounds (logical px).
 pub const ISLAND_EXPANDED_WIDTH_LOGICAL: f64 = 648.0;
@@ -31,6 +31,143 @@ const MONITOR_PAD_LOGICAL_PX: f64 = 12.0;
 const TASKBAR_BOTTOM_PAD_LOGICAL_PX: f64 = 48.0;
 const CLOSE_FALLBACK_TIMEOUT_MS: u64 = 150;
 const BLUR_CLICK_GRACE_MS: u64 = 400;
+const SLIME_INPUT_ALPHA_THRESHOLD: u8 = 24;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WindowInputShape {
+    FullWindow,
+    SlimeAlpha,
+}
+
+struct DecodedAlphaMask {
+    width: u32,
+    height: u32,
+    alpha: Vec<u8>,
+}
+
+fn slime_art_alpha_mask() -> Option<&'static DecodedAlphaMask> {
+    static MASK: std::sync::OnceLock<Option<DecodedAlphaMask>> = std::sync::OnceLock::new();
+    MASK.get_or_init(|| {
+        let bytes = include_bytes!("../../src/assets/slime-art.png");
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(&bytes[..]));
+        decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+        let mut reader = decoder.read_info().ok()?;
+        let buf_len = reader.output_buffer_size()?;
+        let mut buf = vec![0u8; buf_len];
+        let info = reader.next_frame(&mut buf).ok()?;
+        let width = info.width;
+        let height = info.height;
+        if width == 0 || height == 0 {
+            return None;
+        }
+        let frame = &buf[..info.buffer_size()];
+        let alpha = match info.color_type {
+            png::ColorType::Rgba => frame.chunks_exact(4).map(|px| px[3]).collect(),
+            png::ColorType::GrayscaleAlpha => frame.chunks_exact(2).map(|px| px[1]).collect(),
+            png::ColorType::Rgb | png::ColorType::Grayscale => {
+                vec![255u8; (width as usize) * (height as usize)]
+            }
+            _ => return None,
+        };
+        Some(DecodedAlphaMask {
+            width,
+            height,
+            alpha,
+        })
+    })
+    .as_ref()
+}
+
+/// Builds non-overlapping input rectangles (`alpha >= 24`) from `src/assets/slime-art.png`
+/// scaled to `(target_w, target_h)` logical pixels for the X11 click-through input shape.
+pub fn build_slime_alpha_shape_rects(target_w: i32, target_h: i32) -> Vec<RectI32> {
+    if target_w <= 0 || target_h <= 0 {
+        return Vec::new();
+    }
+    let Some(mask) = slime_art_alpha_mask() else {
+        return vec![RectI32 {
+            x: 0,
+            y: 0,
+            width: target_w,
+            height: target_h,
+        }];
+    };
+
+    let src_w = mask.width as usize;
+    let src_h = mask.height as usize;
+    let tw = target_w as usize;
+    let th = target_h as usize;
+
+    let mut finished: Vec<RectI32> = Vec::new();
+    let mut active_row: Vec<RectI32> = Vec::new();
+
+    for ly in 0..th {
+        let sy0 = (ly * src_h) / th;
+        let sy1 = (((ly + 1) * src_h) / th).max(sy0 + 1).min(src_h);
+
+        let mut spans: Vec<(i32, i32)> = Vec::new();
+        let mut run_start: Option<i32> = None;
+
+        for lx in 0..tw {
+            let sx0 = (lx * src_w) / tw;
+            let sx1 = (((lx + 1) * src_w) / tw).max(sx0 + 1).min(src_w);
+
+            let mut hit = false;
+            'sample: for sy in sy0..sy1 {
+                let row_off = sy * src_w;
+                for sx in sx0..sx1 {
+                    if mask.alpha[row_off + sx] >= SLIME_INPUT_ALPHA_THRESHOLD {
+                        hit = true;
+                        break 'sample;
+                    }
+                }
+            }
+
+            match (hit, run_start) {
+                (true, None) => run_start = Some(lx as i32),
+                (false, Some(start_x)) => {
+                    spans.push((start_x, (lx as i32) - start_x));
+                    run_start = None;
+                }
+                _ => {}
+            }
+        }
+        if let Some(start_x) = run_start {
+            spans.push((start_x, target_w - start_x));
+        }
+
+        let mut next_active: Vec<RectI32> = Vec::with_capacity(spans.len());
+        for &(sx, sw) in &spans {
+            if let Some(pos) = active_row.iter().position(|r| r.x == sx && r.width == sw) {
+                let mut rect = active_row.swap_remove(pos);
+                rect.height += 1;
+                next_active.push(rect);
+            } else {
+                next_active.push(RectI32 {
+                    x: sx,
+                    y: ly as i32,
+                    width: sw,
+                    height: 1,
+                });
+            }
+        }
+        finished.extend(active_row.drain(..));
+        active_row = next_active;
+    }
+    finished.extend(active_row);
+    finished
+}
+
+#[cfg(target_os = "linux")]
+fn cached_slime_default_rects() -> &'static [RectI32] {
+    static RECTS: std::sync::OnceLock<Vec<RectI32>> = std::sync::OnceLock::new();
+    RECTS.get_or_init(|| {
+        build_slime_alpha_shape_rects(
+            BUBBLE_ATTACHED_WIDTH_LOGICAL as i32,
+            BUBBLE_ATTACHED_HEIGHT_LOGICAL as i32,
+        )
+    })
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RectI32 {
@@ -584,12 +721,18 @@ fn get_bubble_rect(win: &WebviewWindow, runtime: &WindowRuntimeState) -> Option<
     ))
 }
 
-/// Atomically updates both window position and size without 2-frame resize-then-move flicker.
+/// Atomically updates both window position and size without 2-frame resize-then-move flicker,
+/// and applies the X11 input shape (alpha click-through when compact slime, full rect when expanded).
 /// Platform-specific paths are strictly isolated under `#[cfg(target_os)]`.
-fn apply_window_rect(win: &WebviewWindow, rect: RectI32, scale_factor: f64) {
+fn apply_window_rect(
+    win: &WebviewWindow,
+    rect: RectI32,
+    scale_factor: f64,
+    input_shape: WindowInputShape,
+) {
     #[cfg(target_os = "windows")]
     {
-        let _ = scale_factor;
+        let _ = (scale_factor, input_shape);
         #[link(name = "user32")]
         extern "system" {
             fn SetWindowPos(
@@ -668,13 +811,49 @@ fn apply_window_rect(win: &WebviewWindow, rect: RectI32, scale_factor: f64) {
                 if let Some(gdk_win) = gtk_win.window() {
                     gdk_win.move_resize(logical_x, logical_y, logical_w, logical_h);
                 }
+
+                match input_shape {
+                    WindowInputShape::SlimeAlpha => {
+                        let default_w = BUBBLE_ATTACHED_WIDTH_LOGICAL as i32;
+                        let default_h = BUBBLE_ATTACHED_HEIGHT_LOGICAL as i32;
+                        let owned_rects;
+                        let rects: &[RectI32] = if logical_w == default_w && logical_h == default_h
+                        {
+                            cached_slime_default_rects()
+                        } else {
+                            owned_rects = build_slime_alpha_shape_rects(logical_w, logical_h);
+                            &owned_rects
+                        };
+
+                        let cairo_rects: Vec<gtk::gdk::cairo::RectangleInt> = rects
+                            .iter()
+                            .map(|r| {
+                                gtk::gdk::cairo::RectangleInt::new(r.x, r.y, r.width, r.height)
+                            })
+                            .collect();
+                        let region = gtk::gdk::cairo::Region::create_rectangles(&cairo_rects);
+                        gtk_win.input_shape_combine_region(Some(&region));
+                        if let Some(gdk_win) = gtk_win.window() {
+                            gdk_win.input_shape_combine_region(&region, 0, 0);
+                        }
+                    }
+                    WindowInputShape::FullWindow => {
+                        gtk_win.input_shape_combine_region(None);
+                        if let Some(gdk_win) = gtk_win.window() {
+                            let full = gtk::gdk::cairo::Region::create_rectangle(
+                                &gtk::gdk::cairo::RectangleInt::new(0, 0, logical_w, logical_h),
+                            );
+                            gdk_win.input_shape_combine_region(&full, 0, 0);
+                        }
+                    }
+                }
             }
         });
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     {
-        let _ = scale_factor;
+        let _ = (scale_factor, input_shape);
         let _ = win.set_size(tauri::PhysicalSize::new(
             rect.width.max(1) as u32,
             rect.height.max(1) as u32,
@@ -690,7 +869,15 @@ fn apply_bubble_rect(
     scale_factor: f64,
 ) {
     runtime.record_bubble_rect(rect);
-    apply_window_rect(win, rect, scale_factor);
+    let shape = if !runtime.is_wayland_native
+        && !runtime.is_island_expanded.load(Ordering::Acquire)
+        && !runtime.is_island_collapsing.load(Ordering::Acquire)
+    {
+        WindowInputShape::SlimeAlpha
+    } else {
+        WindowInputShape::FullWindow
+    };
+    apply_window_rect(win, rect, scale_factor, shape);
 }
 
 fn apply_bubble_position_only(win: &WebviewWindow, runtime: &WindowRuntimeState, x: i32, y: i32) {
@@ -1561,6 +1748,24 @@ mod tests {
             ),
             (1920 + 1920 - 360, 152)
         );
+    }
+
+    #[test]
+    fn test_slime_alpha_shape_rects_360x74_hits_body_and_skips_transparent_areas() {
+        let rects = build_slime_alpha_shape_rects(360, 74);
+        assert!(!rects.is_empty());
+
+        let contains = |px: i32, py: i32| rects.iter().any(|r| r.contains_point(px, py));
+
+        // Top anchor and calm central eye area are clickable
+        assert!(contains(180, 0));
+        assert!(contains(180, 38));
+
+        // Upper strand hole and transparent lower areas pass clicks through
+        assert!(!contains(168, 12));
+        assert!(!contains(20, 70));
+        assert!(!contains(180, 70));
+        assert!(!contains(340, 70));
     }
 
     #[test]

@@ -10,6 +10,7 @@ interface SettingsViewProps {
   autostartEnabled: boolean;
   copy: SanimCopy;
   twoColumn?: boolean;
+  hideBubbleSize?: boolean;
   onChangeTheme: (next: ThemeState) => void;
   onChangeLanguage: (next: Language) => void;
   onChangeAutostart: (enabled: boolean) => void;
@@ -31,6 +32,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   autostartEnabled,
   copy,
   twoColumn = false,
+  hideBubbleSize = false,
   onChangeTheme,
   onChangeLanguage,
   onChangeAutostart,
@@ -485,7 +487,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="sanim-island-col">
             {appearanceSection}
             {customBgSection}
-            {bubbleSizeSection}
+            {!hideBubbleSize && bubbleSizeSection}
             {autostartSection}
           </div>
         </div>
@@ -516,7 +518,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {appearanceSection}
       {accentSection}
       {customBgSection}
-      {bubbleSizeSection}
+      {!hideBubbleSize && bubbleSizeSection}
       {autostartSection}
     </div>
   );

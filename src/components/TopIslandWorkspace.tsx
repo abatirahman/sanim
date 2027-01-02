@@ -418,6 +418,7 @@ export const TopIslandWorkspace: React.FC<TopIslandWorkspaceProps> = ({
         ) : subView.kind === "settings" ? (
           <SettingsView
             twoColumn
+            hideBubbleSize
             theme={theme}
             language={language}
             autostartEnabled={appState?.autostart_enabled ?? false}

@@ -50,6 +50,7 @@ const TOAST_DURATION_MS = 1500;
 export const PanelWindow: React.FC = () => {
   const [origin, setOrigin] = useState<PanelOrigin>("bottom-right");
   const [isPinned, setIsPinned] = useState(false);
+  const [isWayland, setIsWayland] = useState(false);
   const [phase, setPhase] = useState<PanelAnimPhase>("open");
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("notes");
   const [subView, setSubView] = useState<ActiveSubView>({ kind: "none" });
@@ -129,6 +130,7 @@ export const PanelWindow: React.FC = () => {
         if (!mounted) return;
         setOrigin(snap.origin);
         setIsPinned(snap.isPinned);
+        setIsWayland(snap.isWayland);
         if (snap.isOpen) {
           triggerOpenAnimation(snap.origin, snap.isPinned);
         }
@@ -454,6 +456,7 @@ export const PanelWindow: React.FC = () => {
           />
         ) : subView.kind === "settings" ? (
           <SettingsView
+            hideBubbleSize={!isWayland}
             theme={theme}
             language={language}
             autostartEnabled={appState?.autostart_enabled ?? false}

@@ -98,15 +98,10 @@ export interface BubbleStatePayload {
   isIslandOpen: boolean;
   isIslandCollapsing: boolean;
   compactOffsetX: number;
-  isRetracting: boolean;
-  justAttached: boolean;
 }
 
 export interface BubbleDragStatus {
   isTopAttached: boolean;
-  isRetracting: boolean;
-  stretchPullPx: number;
-  stretchLeanPx: number;
 }
 
 export interface VisibilityPayload {

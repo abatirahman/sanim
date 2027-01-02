@@ -397,12 +397,10 @@ export async function getBubbleShellState(): Promise<BubbleStatePayload> {
       isOpen: false,
       isPinned: false,
       isWayland: false,
-      isTopAttached: false,
+      isTopAttached: true,
       isIslandOpen: false,
       isIslandCollapsing: false,
       compactOffsetX: 0,
-      isRetracting: false,
-      justAttached: false,
     };
   }
   return invoke<BubbleStatePayload>("get_bubble_shell_state");
@@ -433,10 +431,7 @@ export async function updateBubbleDrag(
 ): Promise<BubbleDragStatus> {
   if (!isTauriRuntime()) {
     return {
-      isTopAttached: false,
-      isRetracting: false,
-      stretchPullPx: 0,
-      stretchLeanPx: 0,
+      isTopAttached: true,
     };
   }
   return invoke<BubbleDragStatus>("update_bubble_drag", { deltaX, deltaY });
